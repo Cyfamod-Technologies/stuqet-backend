@@ -165,5 +165,9 @@ Route::group(['prefix' => 'v2/seller', 'middleware' => ['app_language']], functi
 
     });
 
-    // Route::post('shops/create', [ShopController::class, 'store']);
+    Route::post('registration/verification/status', [EmailVerificationController::class, 'status'])->middleware('throttle:30,1');
+    Route::post('registration/verification/confirm', [EmailVerificationController::class, 'confirm'])->middleware('throttle:10,1');
+    Route::post('registration/verification/resend', [EmailVerificationController::class, 'resend'])->middleware('throttle:6,1');
+
+    Route::post('shops/create', [ShopController::class, 'store'])->middleware('throttle:6,1');
 });

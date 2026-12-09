@@ -11,10 +11,31 @@ class SchoolRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation()
+    {
+        if (!$this->has('student_email_domains')) {
+            return;
+        }
+        $domains = $this->input('student_email_domains');
+        if (is_string($domains)) {
+            $domains = preg_split('/[\s,;]+/', $domains, -1, PREG_SPLIT_NO_EMPTY);
+        }
+        if (is_array($domains)) {
+            $domains = array_values(array_unique(array_map(fn ($domain) => is_string($domain) ? strtolower(trim($domain)) : $domain, $domains), SORT_REGULAR));
+        }
+        $this->merge(['student_email_domains' => $domains ?? []]);
+    }
+
     public function rules()
     {
         $id = $this->route('school');
         return [
+            'student_email_domains' => 'nullable|array|max:20',
+            'student_email_domains.*' => ['bail', 'required', 'string', 'max:253', function ($attribute, $value, $fail) {
+                if (!str_contains($value, '.') || !preg_match('/[a-z0-9]$/i', $value) || !filter_var($value, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+                    $fail('Enter a domain only, such as students.school.edu.ng, without @, wildcards, or a website URL.');
+                }
+            }],
             'name' => 'required|max:255',
             'slug' => 'nullable|unique:schools,slug,' . $id,
             'logo' => 'nullable|integer',

@@ -59,6 +59,9 @@ class SchoolController extends Controller
             $school->slug = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->name)) . '-' . Str::random(5);
         }
 
+        if ($request->has('student_email_domains')) {
+            $school->student_email_domains = $request->input('student_email_domains') ?? [];
+        }
         $school->logo = $request->logo;
         $school->save();
 
@@ -102,6 +105,9 @@ class SchoolController extends Controller
             $school->slug = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->name)) . '-' . Str::random(5);
         }
         
+        if ($request->has('student_email_domains')) {
+            $school->student_email_domains = $request->input('student_email_domains') ?? [];
+        }
         $school->logo = $request->logo;
         $school->save();
 

@@ -83,6 +83,7 @@
                                         data-seller-name="{{ e($shop->user->name ?? '-') }}"
                                         data-shop-name="{{ e($shop->name ?? '-') }}"
                                         data-school-name="{{ e($shop->school->name ?? '-') }}"
+                                        data-school-email="{{ e($studentDocs['school_email'] ?? '') }}"
                                         data-school-id-front="{{ e($studentDocs['school_id_front'] ?? '') }}"
                                         data-school-id-back="{{ e($studentDocs['school_id_back'] ?? '') }}">
                                         {{ translate('View') }}
@@ -314,6 +315,7 @@
             seller_name: $(this).attr('data-seller-name') || '-',
             shop_name: $(this).attr('data-shop-name') || '-',
             school_name: $(this).attr('data-school-name') || '-',
+            school_email: $(this).attr('data-school-email') || '',
             school_id_front: $(this).attr('data-school-id-front') || '',
             school_id_back: $(this).attr('data-school-id-back') || ''
         };
@@ -328,6 +330,11 @@
         $('#studentSellerName').text(studentInfo.seller_name || '-');
         $('#studentShopName').text(studentInfo.shop_name || '-');
         $('#studentSchoolName').text(studentInfo.school_name || '-');
+        $('<div class="mb-4">').append($('<h6 class="mb-2">').text('{{ translate("School Email") }}'), $('<p>').text(studentInfo.school_email || '-')).appendTo(docsContainer);
+        if (studentInfo.school_email) {
+            $('#studentInfoModal').modal('show');
+            return;
+        }
 
         [
             { key: 'school_id_front', label: '{{ translate("School ID Front") }}' },

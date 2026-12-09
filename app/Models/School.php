@@ -16,7 +16,10 @@ class School extends Model
         'meta_title',
         'meta_description',
         'is_active',
+        'student_email_domains',
     ];
+
+    protected $casts = ['student_email_domains' => 'array'];
 
     public function shops()
     {

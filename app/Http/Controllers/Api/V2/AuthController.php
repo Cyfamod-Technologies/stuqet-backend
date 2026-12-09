@@ -204,13 +204,16 @@ class AuthController extends Controller
         if ($user != null) {
             if (!$user->banned) {
                 if (Hash::check($request->password, $user->password)) {
+                    if ($seller_condition && \App\Services\SellerEmailVerification::required($user)) {
+                        return response()->json(app(\App\Services\SellerEmailVerification::class)->start($user), 202);
+                    }
                     $registrationApprovalPending = $user->user_type == 'seller'
                         && Schema::hasColumn('shops', 'registration_approval')
                         && $user->shop
                         && (int) $user->shop->registration_approval === 0;
 
                     if ($registrationApprovalPending) {
-                        return response()->json(['result' => false, 'message' => translate('Your seller account is under review. We will notify you once approved.'), 'user' => null], 401);
+                        return response()->json(['result' => false, 'message' => translate('Your seller account is under review. We will notify you once approved.'), 'code' => 'under_review', 'user' => null], 401);
                     }else{
                         $tempUserId = $request->has('temp_user_id') ? $request->temp_user_id : null;
                         return $this->loginSuccess($user,'', $tempUserId);
@@ -220,7 +223,7 @@ class AuthController extends Controller
                     return response()->json(['result' => false, 'message' => translate('Unauthorized'), 'user' => null], 401);
                 }
             } else {
-                return response()->json(['result' => false, 'message' => translate('User is banned'), 'user' => null], 401);
+                return response()->json(['result' => false, 'message' => translate('User is banned'), 'code' => 'suspended', 'user' => null], 401);
             }
         } else {
             return response()->json(['result' => false, 'message' => translate('User not found'), 'user' => null], 401);
@@ -235,7 +238,7 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
 
-        $user = request()->user();
+        $user = $request->user();
         $user->tokens()->where('id', $user->currentAccessToken()->id)->delete();
 
         return response()->json([

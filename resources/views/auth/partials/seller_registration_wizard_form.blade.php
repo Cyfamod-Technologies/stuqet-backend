@@ -131,7 +131,7 @@
                         <select id="school_id" class="form-control rounded-0{{ $errors->has('school_id') ? ' is-invalid' : '' }}" name="school_id" data-student-required>
                             <option value="">{{ translate('Select school') }}</option>
                             @foreach ($schools as $school)
-                                <option value="{{ $school->id }}" {{ (string) old('school_id') === (string) $school->id ? 'selected' : '' }}>
+                                <option data-email-domains="{{ json_encode($school->student_email_domains ?? []) }}" value="{{ $school->id }}" {{ (string) old('school_id') === (string) $school->id ? 'selected' : '' }}>
                                     {{ $school->name }}
                                 </option>
                             @endforeach
@@ -143,24 +143,13 @@
                         @endif
                     </div>
 
-                    <div class="form-group">
-                        <label for="school_id_front" class="fs-12 fw-700 text-soft-dark">{{ translate('Upload School ID Front') }}</label>
-                        <input type="file" class="form-control rounded-0{{ $errors->has('school_id_front') ? ' is-invalid' : '' }}" name="school_id_front" id="school_id_front" accept=".jpg,.jpeg,.png,.pdf" data-student-required>
-                        @if ($errors->has('school_id_front'))
-                            <span class="invalid-feedback d-block" role="alert">
-                                <strong>{{ $errors->first('school_id_front') }}</strong>
-                            </span>
-                        @endif
-                    </div>
-
-                    <div class="form-group">
-                        <label for="school_id_back" class="fs-12 fw-700 text-soft-dark">{{ translate('Upload School ID Back') }}</label>
-                        <input type="file" class="form-control rounded-0{{ $errors->has('school_id_back') ? ' is-invalid' : '' }}" name="school_id_back" id="school_id_back" accept=".jpg,.jpeg,.png,.pdf" data-student-required>
-                        @if ($errors->has('school_id_back'))
-                            <span class="invalid-feedback d-block" role="alert">
-                                <strong>{{ $errors->first('school_id_back') }}</strong>
-                            </span>
-                        @endif
+                    <p id="school-email-guidance" class="text-muted seller-reg-grid__full" role="status"></p>
+                    <div class="form-group" id="school-email-field" @if (!old('school_id')) hidden @endif>
+                        <label for="school_email" class="fs-12 fw-700 text-soft-dark">{{ translate('School Email') }}</label>
+                        <input type="email" class="form-control rounded-0{{ $errors->has('school_email') ? ' is-invalid' : '' }}" name="school_email" id="school_email" value="{{ old('school_email') }}" maxlength="255" autocomplete="email" data-student-required>
+                        @error('school_email')
+                            <span class="invalid-feedback d-block" role="alert"><strong>{{ $message }}</strong></span>
+                        @enderror
                     </div>
                 </div>
 
