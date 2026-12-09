@@ -84,6 +84,7 @@ class ShopController extends Controller
         $user = new User;
         $user->name = $request->name. ($request->filled('l_name') ? ' ' . $request->l_name : '');
         $user->email = $request->email;
+        $user->school_email = $isStudent ? $request->school_email : null;
         $user->phone = ($request->filled('country_code') ? ' ' . $request->country_code : '').$cleanPhone;
         $user->user_type = "seller";
         $user->password = Hash::make($request->password);
@@ -114,8 +115,7 @@ class ShopController extends Controller
             $shop->slug = preg_replace('/\s+/', '-', str_replace("/", " ", $request->shop_name));
             $businessInfo = [];
             if ($isStudent) {
-                $businessInfo['school_id_front'] = $request->file('school_id_front')->store('uploads/verification_form');
-                $businessInfo['school_id_back'] = $request->file('school_id_back')->store('uploads/verification_form');
+                $businessInfo['school_email'] = strtolower(trim($request->school_email));
             }
             $shop->business_info = json_encode($businessInfo);
             $shop->save();

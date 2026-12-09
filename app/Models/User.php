@@ -39,6 +39,17 @@ class User extends Authenticatable implements MustVerifyEmail
         'password', 'remember_token',
     ];
 
+    /** Student identity belongs to the account, shared by every vendor channel. */
+    public function setSchoolEmailAttribute($value): void
+    {
+        $normalized = $value === null ? null : strtolower(trim($value));
+        $normalized = $normalized === '' ? null : $normalized;
+        if (($this->attributes['school_email'] ?? null) !== $normalized) {
+            $this->attributes['school_email_verified_at'] = null;
+        }
+        $this->attributes['school_email'] = $normalized;
+    }
+
     public function wishlists()
     {
         return $this->hasMany(Wishlist::class);

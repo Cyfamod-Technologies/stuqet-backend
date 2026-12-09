@@ -22,6 +22,7 @@ class SchoolApiTest extends TestCase
             $table->string('slug');
             $table->integer('logo')->nullable();
             $table->boolean('is_active');
+            $table->json('student_email_domains')->nullable();
         });
         DB::table('schools')->insert([
             ['id' => 1, 'name' => 'Lagos University', 'slug' => 'lagos', 'is_active' => true],
@@ -39,6 +40,7 @@ class SchoolApiTest extends TestCase
         $this->assertSame(1, $body['data'][0]['id']);
         $this->assertSame('Lagos University', $body['data'][0]['name']);
         $this->assertNull($body['data'][0]['logo_url']);
+        $this->assertSame([], $body['data'][0]['student_email_domains']);
         $this->assertSame(1, $body['meta']['total']);
         $this->assertSame(1, $body['meta']['per_page']);
     }

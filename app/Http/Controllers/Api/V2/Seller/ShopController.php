@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V2\Seller;
 
-use App\Http\Controllers\Api\V2\AuthController;
 use App\Http\Requests\SellerRegistrationRequest;
+use App\Services\SellerEmailVerification;
 use App\Http\Resources\V2\Seller\ProductCollection;
 use App\Http\Resources\V2\Seller\CommissionHistoryResource;
 use App\Http\Resources\V2\Seller\SellerPaymentResource;
@@ -17,8 +17,8 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
-use App\Notifications\AppEmailVerificationNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use App\Utility\SearchUtility;
 use Carbon\Carbon;
 use DB;
@@ -208,51 +208,44 @@ class ShopController extends Controller
 
     public function store(SellerRegistrationRequest $request)
     {
-        $cleanPhone = preg_replace('/\D+/', '', $request->phone);
-        $isStudent = $request->student_status === 'student';
-        $user = new User;
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->phone = ($request->filled('country_code') ? ' ' . $request->country_code : '').$cleanPhone;
-        $user->user_type = "seller";
-        $user->password = Hash::make($request->password);
-        $user->verification_code = rand(100000, 999999);
-
-        if ($user->save()) {
-            $shop = new Shop;
-            $shop->user_id = $user->id;
-            $shop->name = $request->shop_name;
-            $shop->address = $request->address;
-            $shop->business_category = $request->business_category;
-            $shop->student_status = $isStudent ? 'student' : 'non_student';
-            $shop->school_id = $isStudent ? $request->school_id : null;
-            $shop->slug = preg_replace('/\s+/', '-', str_replace("/", " ", $request->shop_name));
-            $businessInfo = [];
-            if ($isStudent) {
-                $businessInfo['school_id_front'] = $request->file('school_id_front')->store('uploads/verification_form');
-                $businessInfo['school_id_back'] = $request->file('school_id_back')->store('uploads/verification_form');
-            }
-            $shop->business_info = json_encode($businessInfo);
-            $shop->save();
-
-            if (BusinessSetting::where('type', 'email_verification')->first()->value != 1) {
-                $user->email_verified_at = date('Y-m-d H:m:s');
+        try {
+            $user = DB::transaction(function () use ($request) {
+                $isStudent = $request->student_status === 'student';
+                $user = new User;
+                $user->name = $request->name;
+                $user->email = $request->email;
+                $user->school_email = $isStudent ? $request->school_email : null;
+                $user->phone = ($request->filled('country_code') ? ' '.$request->country_code : '').preg_replace('/\D+/', '', $request->phone);
+                $user->user_type = 'seller';
+                $user->password = Hash::make($request->password);
+                $user->email_verified_at = null;
+                $user->verification_code = null;
                 $user->save();
-            } else {
 
-                try {
-                    $user->notify(new AppEmailVerificationNotification());
-                } catch (\Exception $e) {
-                    $shop->delete();
-                    $user->delete();
-                    return $this->failed(translate('Something Went Wrong!'));
-                }
+                $shop = new Shop;
+                $shop->user_id = $user->id;
+                $shop->name = $request->shop_name;
+                $shop->address = $request->address;
+                $shop->business_category = $request->business_category;
+                $shop->student_status = $isStudent ? 'student' : 'non_student';
+                $shop->school_id = $isStudent ? $request->school_id : null;
+                if (Schema::hasColumn('shops', 'registration_approval')) $shop->registration_approval = 0;
+                $shop->slug = preg_replace('/\s+/', '-', str_replace('/', ' ', $request->shop_name));
+                $businessInfo = ['registration_email_verification_required' => true];
+                if ($isStudent) $businessInfo['school_email'] = strtolower(trim($request->school_email));
+                $shop->business_info = json_encode($businessInfo);
+                $shop->save();
+                return $user;
+            });
+        } catch (\Illuminate\Database\QueryException $error) {
+            if (in_array((string) $error->getCode(), ['23000', '23505'], true) && str_contains($error->getMessage(), 'school_email')) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'school_email' => 'This school email is already linked to another account. Please log in or contact support.',
+                ]);
             }
-            $authController = new AuthController();
-            return $authController->loginSuccess($user);
+            throw $error;
         }
-
-        return $this->failed(translate('Something Went Wrong!'));
+        return response()->json(app(SellerEmailVerification::class)->start($user), 201);
     }
 
 

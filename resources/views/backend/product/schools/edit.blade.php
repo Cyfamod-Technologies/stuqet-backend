@@ -17,6 +17,12 @@
                     <input type="text" placeholder="{{translate('Name')}}" id="name" name="name" maxlength="255" value="{{ $school->name }}" class="form-control" required>
                 </div>
                 <div class="form-group mb-3">
+                    <label for="student_email_domains">{{ translate('Student email domains') }}</label>
+                    @php($studentEmailDomains = old('student_email_domains', $school->student_email_domains ?? []))
+                    <textarea id="student_email_domains" name="student_email_domains" rows="3" class="form-control" placeholder="students.school.edu.ng">{{ is_array($studentEmailDomains) ? implode("\n", $studentEmailDomains) : $studentEmailDomains }}</textarea>
+                    <small class="text-muted">{{ translate('Enter each confirmed student email domain on a new line, without @. Multiple domains are allowed. Subdomains must be listed separately. Leave blank to disable student email registration for this school.') }}</small>
+                </div>
+                <div class="form-group mb-3">
                     <label for="logo">{{translate('Logo')}} <small>({{ translate('Recommended: 120x80') }})</small></label>
                     <div class="input-group" data-toggle="aizuploader" data-type="image">
                         <div class="input-group-prepend">

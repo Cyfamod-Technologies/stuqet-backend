@@ -26,6 +26,47 @@
             });
         }
 
+        var schoolSelect = document.getElementById('school_id');
+        var schoolEmail = document.getElementById('school_email');
+        var schoolEmailField = document.getElementById('school-email-field');
+
+        var schoolEmailGuidance = document.getElementById('school-email-guidance');
+
+        function selectedEmailDomains() {
+            if (!schoolSelect || !schoolSelect.value) return [];
+            return JSON.parse(schoolSelect.options[schoolSelect.selectedIndex].getAttribute('data-email-domains') || '[]');
+        }
+
+        function validateSchoolEmail() {
+            if (!schoolEmail) return;
+            var domains = selectedEmailDomains();
+            var value = schoolEmail.value.trim().toLowerCase();
+            var domain = value.substring(value.lastIndexOf('@') + 1);
+            schoolEmail.setCustomValidity(value && domains.indexOf(domain) === -1
+                ? 'Use a student email address from one of your selected school\'s approved domains.' : '');
+        }
+
+        function syncSchoolEmail() {
+            var selected = isStudent() && schoolSelect && !!schoolSelect.value;
+            var domains = selectedEmailDomains();
+            var showEmail = selected && domains.length > 0;
+            if (schoolEmailGuidance) {
+                schoolEmailGuidance.hidden = !selected;
+                schoolEmailGuidance.textContent = !selected ? '' : domains.length
+                    ? 'Accepted student email domains: ' + domains.map(function (domain) { return '@' + domain; }).join(', ')
+                    : 'Student email verification is not available for this school yet. Please contact support.';
+            }
+            if (schoolEmailField) schoolEmailField.hidden = !showEmail;
+            if (schoolEmail) {
+                schoolEmail.required = !!showEmail;
+                schoolEmail.disabled = !showEmail;
+                if (!showEmail) schoolEmail.value = '';
+                if (showEmail) schoolEmail.placeholder = 'yourname@' + domains[0];
+                validateSchoolEmail();
+            }
+        }
+        if (schoolEmail) schoolEmail.addEventListener('input', validateSchoolEmail);
+
         function syncStudentStep() {
             var showStudent = isStudent();
             if (studentStepButton) {
@@ -41,6 +82,7 @@
                     field.value = '';
                 }
             });
+            syncSchoolEmail();
         }
 
         function renderStep(stepId) {
@@ -96,6 +138,11 @@
             var panel = document.getElementById(stepId);
             if (!panel) {
                 return true;
+            }
+
+            if (stepId === 'seller-step-student' && schoolSelect && schoolSelect.value && !selectedEmailDomains().length) {
+                if (schoolEmailGuidance) schoolEmailGuidance.scrollIntoView({ block: 'center' });
+                return false;
             }
 
             var fields = panel.querySelectorAll('input, select, textarea');
@@ -168,6 +215,13 @@
         if (prevBusiness) {
             prevBusiness.addEventListener('click', function () {
                 renderStep(isStudent() ? 'seller-step-student' : 'seller-step-personal');
+            });
+        }
+
+        if (schoolSelect) {
+            schoolSelect.addEventListener('change', function () {
+                if (schoolEmail) schoolEmail.value = '';
+                syncSchoolEmail();
             });
         }
 

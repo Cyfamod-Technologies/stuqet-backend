@@ -234,3 +234,8 @@ under Service Types add the extra • Consultation • One-Time Service • Recu
 update Pricing Price Types • Fixed Price • Hourly Rate • Daily Rate • Weekly Rate • Monthly Subscription • Custom Quote • Free Consultation
 
 <!-- Security scan triggered at 2026-08-31 18:22:00 -->
+
+## Shared Stuqet and Stufood registration
+
+Read the [platform and registration guide](docs/platform-registration-guide.md) before
+changing seller onboarding, student email ownership, or product/food boundaries.

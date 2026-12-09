@@ -25,7 +25,9 @@ class PasswordResetController extends Controller
             ],
         ]);
         if ($request->send_code_by == 'email') {
-            $user = User::where('email', $request->email_or_phone)->first();
+            $user = User::where('email', $request->email_or_phone)
+                ->when($request->user_type === 'seller', fn ($query) => $query->where('user_type', 'seller'))
+                ->first();
         } else {
             $user = User::where('phone', $request->email_or_phone)->first();
         }
@@ -62,7 +64,17 @@ class PasswordResetController extends Controller
 
     public function confirmReset(Request $request)
     {
-        $user = User::where('verification_code', $request->verification_code)->first();
+        if ($request->user_type === 'seller') {
+            $request->validate([
+                'email_or_phone' => 'required|email',
+                'verification_code' => 'required|digits:6',
+                'password' => 'required|string|min:6|confirmed',
+            ]);
+        }
+        $user = User::where('verification_code', $request->verification_code)
+            ->when($request->user_type === 'seller', fn ($query) => $query
+                ->where('user_type', 'seller')->where('email', $request->email_or_phone))
+            ->first();
 
         if ($user != null) {
             $user->verification_code = null;
@@ -84,7 +96,9 @@ class PasswordResetController extends Controller
     {
 
         if ($request->verify_by == 'email') {
-            $user = User::where('email', $request->email_or_phone)->first();
+            $user = User::where('email', $request->email_or_phone)
+                ->when($request->user_type === 'seller', fn ($query) => $query->where('user_type', 'seller'))
+                ->first();
         } else {
             $user = User::where('phone', $request->email_or_phone)->first();
         }
