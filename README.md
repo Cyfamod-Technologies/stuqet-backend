@@ -16,6 +16,20 @@ After changing deployment variables, redeploy or run `php artisan config:clear`
 and `php artisan view:clear`. Keep local development's `APP_URL` on HTTP and
 `FORCE_HTTPS=Off` when running without TLS.
 
+### Login redirect loop behind the proxy
+
+If `/login` redirects repeatedly to the exact same HTTPS URL, check the deployed
+`TRUSTED_PROXIES` setting. TLS terminates at the reverse proxy, so Laravel must
+trust that proxy's `X-Forwarded-Proto: https` header. Keep `APP_URL` on HTTPS and
+`FORCE_HTTPS=On`; configure the actual proxy IPs/CIDRs in `TRUSTED_PROXIES`.
+For an application reachable exclusively through Dokploy's reverse proxy,
+`TRUSTED_PROXIES=*` is supported. Do not use it with a publicly exposed container
+port. After updating Dokploy environment variables, redeploy so the container
+receives them, then rebuild the configuration cache (`php artisan config:clear`
+and `php artisan config:cache`). Verify that the proxy overwrites forwarded
+headers and redirects public HTTP traffic to HTTPS. `HttpsProtocol` reads the
+cached `app.force_https` setting rather than consulting `env()` at request time.
+
 ## Web access switch
 
 Set `WEB_FRONTEND_STATUS=disable` in the application environment to block the
