@@ -19,7 +19,7 @@ class PurchaseHistoryController extends Controller
 {
     public function index(Request $request)
     {
-        $order_query = Order::query();
+        $order_query = Order::with(['orderDetails.product', 'shop']);
         if ($request->payment_status != "" || $request->payment_status != null) {
             $order_query->where('payment_status', $request->payment_status);
         }
@@ -28,15 +28,15 @@ class PurchaseHistoryController extends Controller
             $order_query->whereIn("id", function ($query) use ($delivery_status) {
                 $query->select('order_id')
                     ->from('order_details')
-                    ->where('delivery_status', $delivery_status);
+                    ->whereIn('delivery_status', $delivery_status === 'on_the_way' ? ['on_the_way', 'picked_up'] : [$delivery_status]);
             });
         }
-        return new PurchaseHistoryMiniCollection($order_query->where('user_id', auth()->user()->id)->latest()->paginate(5));
+        return new PurchaseHistoryCollection($order_query->where('user_id', auth()->user()->id)->latest()->paginate(5));
     }
 
     public function details($id)
     {
-        $order_detail = Order::where('id', $id)->where('user_id', auth()->user()->id)->get();
+        $order_detail = collect([Order::with(['orderDetails.product', 'shop'])->where('user_id', auth()->id())->findOrFail($id)]);
         // $order_query = auth()->user()->orders->where('id', $id);
 
         // return new PurchaseHistoryCollection($order_query->get());
@@ -45,7 +45,7 @@ class PurchaseHistoryController extends Controller
 
     public function items($id)
     {
-        $order_id = Order::select('id')->where('id', $id)->where('user_id', auth()->user()->id)->first();
+        $order_id = Order::select('id')->where('id', $id)->where('user_id', auth()->user()->id)->firstOrFail();
         $order_query = OrderDetail::where('order_id', $order_id->id);
         return new PurchaseHistoryItemsCollection($order_query->get());
     }
@@ -96,7 +96,7 @@ class PurchaseHistoryController extends Controller
             ]);
         }
 
-        $order = Order::findOrFail($id);
+        $order = Order::where('user_id', $user_id)->findOrFail($id);
 
         $data['user_id'] = $user_id;
         foreach ($order->orderDetails as $key => $orderDetail) {
@@ -159,7 +159,9 @@ class PurchaseHistoryController extends Controller
 
         return response()->json([
             'success_msgs' => $success_msgs,
-            'failed_msgs' => $failed_msgs
+            'failed_msgs' => $failed_msgs,
+            'result' => count($success_msgs) > 0,
+            'message' => implode(' ', array_merge($success_msgs, $failed_msgs)),
         ]);
     }
 }

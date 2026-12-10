@@ -12,12 +12,12 @@ class WishlistController extends Controller
 
     public function index()
     {
-        return new WishlistCollection(get_wishlists()->get());
+        return new WishlistCollection(get_wishlists()->with(['product.stocks', 'product.user.shop.school', 'product.reviews'])->whereHas('product')->get());
     }
 
     public function add($slug)
     {
-        $product = Product::where('slug', $slug)->first();
+        $product = Product::where('slug', $slug)->firstOrFail();
         $wishlist = Wishlist::where('product_id', $product->id)->where('user_id', auth()->user()->id)->first();
         if ($wishlist != null) {
             return response()->json([
@@ -44,7 +44,7 @@ class WishlistController extends Controller
 
     public function remove($slug)
     {
-        $product = Product::where('slug', $slug)->first();
+        $product = Product::where('slug', $slug)->firstOrFail();
         $wishlist = Wishlist::where('product_id', $product->id)->where('user_id',  auth()->user()->id)->first();
         if ($wishlist == null) {
             return response()->json([
@@ -66,7 +66,7 @@ class WishlistController extends Controller
 
     public function isProductInWishlist($slug)
     {
-        $product = Product::where('slug', $slug)->first();
+        $product = Product::where('slug', $slug)->firstOrFail();
 
         $wishlist = Wishlist::where('product_id', $product->id)->where('user_id',  auth()->user()->id)->first();
 
@@ -82,7 +82,7 @@ class WishlistController extends Controller
                 'message' => translate('Product is not present in wishlist'),
                 'is_in_wishlist' => false,
                 'product_id' => (integer)$product->id,
-                'wishlist_id' => $wishlist->id
+                'wishlist_id' => $wishlist?->id
             ], 200);
         }
        

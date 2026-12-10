@@ -26,6 +26,7 @@ class ProfileController extends Controller
             'cart_item_count' => Cart::where('user_id', auth()->user()->id)->count(),
             'wishlist_item_count' => Wishlist::where('user_id', auth()->user()->id)->count(),
             'order_count' => Order::where('user_id', auth()->user()->id)->count(),
+            'unread_notifications' => auth()->user()->unreadNotifications()->count(),
         ]);
     }
 
@@ -39,18 +40,20 @@ class ProfileController extends Controller
             ]);
         }
 
-        if(isset($request->name)){
-            $user->name = $request->name;
+        $input = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'phone' => 'sometimes|required|string|max:32',
+            'current_password' => 'required_with:password|string',
+            'password' => 'sometimes|required|string|min:8|confirmed',
+        ]);
+        if (isset($input['password']) && !Hash::check($input['current_password'], $user->password)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['current_password' => 'Your current password is incorrect.']);
         }
-        if(isset($request->phone)){
-            $user->phone = $request->phone;
+        foreach (['name', 'phone'] as $field) if (isset($input[$field])) $user->$field = $input[$field];
+        if (isset($input['password'])) {
+            $user->password = Hash::make($input['password']);
+            $user->tokens()->where('id', '!=', auth()->user()->currentAccessToken()?->id ?? 0)->delete();
         }
-
-        if(isset($request->password)){
-        if ($request->password != "") {
-            $user->password = Hash::make($request->password);
-        }
-    }
         $user->save();
 
         return response()->json([

@@ -10,7 +10,7 @@ class PurchaseHistoryCollection extends ResourceCollection
     public function toArray($request)
     {
         return [
-            'data' => $this->collection->map(function ($data) {
+            'data' => $this->collection->map(function ($data) use ($request) {
                 $pickup_point = null;
                 if ($data->shipping_type == 'pickup_point' && $data->pickup_point_id) {
                     $pickup_point = $data->pickup_point;
@@ -18,6 +18,12 @@ class PurchaseHistoryCollection extends ResourceCollection
 
                 return [
                     'id' => $data->id,
+                    'shop_name' => $data->shop?->name ?? config('app.name'),
+                    'shop_slug' => $data->shop?->slug,
+                    'shop_logo' => $data->shop ? uploaded_asset($data->shop->logo) : null,
+                    'note' => $data->additional_info ?? '',
+                    'tracking_code' => $data->tracking_code,
+                    'items' => (new PurchaseHistoryItemsCollection($data->orderDetails))->resolve($request)['data'],
                     'code' => $data->code,
                     'user_id' => (int) $data->user_id,
                     'shipping_address' => json_decode($data->shipping_address),

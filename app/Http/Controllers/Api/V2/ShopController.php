@@ -16,7 +16,7 @@ class ShopController extends Controller
 {
     public function index(Request $request)
     {
-        $shop_query = Shop::query();
+        $shop_query = Shop::withCount('followers')->withExists(['followers as is_following' => fn ($query) => $query->where('user_id', auth()->id() ?? 0)]);
 
         if ($request->name != null && $request->name != "") {
             $shop_query->where("name", 'like', "%{$request->name}%");
@@ -31,7 +31,9 @@ class ShopController extends Controller
 
     public function info($id)
     {
-        return new ShopDetailsCollection(Shop::where('slug', $id)->first());
+        $shop = Shop::withCount('followers')->where('slug', $id)->firstOrFail();
+        $shop->is_following = auth()->check() && $shop->followers()->where('user_id', auth()->id())->exists();
+        return new ShopDetailsCollection($shop);
     }
 
     public function shopOfUser($id)

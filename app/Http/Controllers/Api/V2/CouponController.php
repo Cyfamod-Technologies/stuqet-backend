@@ -83,7 +83,7 @@ class CouponController extends Controller
 
     public function couponList()
     {
-        $coupons = Coupon::where('start_date', '<=', strtotime(date('d-m-Y')))->where('end_date', '>=', strtotime(date('d-m-Y')))->paginate(10);
+        $coupons = Coupon::with('user.shop')->whereHas('user')->where('start_date', '<=', strtotime(date('d-m-Y')))->where('end_date', '>=', strtotime(date('d-m-Y')))->paginate(10);
         return new CouponCollection($coupons);
     }
 

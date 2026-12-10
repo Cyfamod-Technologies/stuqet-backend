@@ -4,6 +4,13 @@ A complete solution for E-commerce Business with exclusive features & super resp
 
 php artisan migrate --path=database/migrations/2026_03_31_000001_add_business_category_to_shops_table.php
 
+## Local uploads
+
+`php artisan serve --port=8000` starts the development server with a 10 MB
+per-file upload limit and a 12 MB request limit. These settings apply only to
+this project's server. Restart an existing Artisan server to apply them.
+The seller upload endpoint validates files up to 10 MB.
+
 ## HTTPS behind Dokploy
 
 Set `APP_URL=https://api.stuqet.com` and `FORCE_HTTPS=On` in the deployed

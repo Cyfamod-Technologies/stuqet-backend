@@ -15,6 +15,9 @@ class FollowSellerResource extends JsonResource
     public function toArray($request)
     {
         return [
+            'products_count' => $this->shop->user->products()->where('published', 1)->count(),
+            'followers' => $this->shop->followers()->count(),
+            'verified' => (bool) $this->shop->verification_status,
             'shop_id' => $this->shop->id,
             'shop_slug' => $this->shop->slug,
             'shop_name' => $this->shop->name,

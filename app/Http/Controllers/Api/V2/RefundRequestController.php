@@ -22,7 +22,10 @@ class RefundRequestController extends Controller
 
     public function send(Request $request)
     {
-        $order_detail = OrderDetail::where('id', $request->id)->first();
+        $request->validate(['id' => 'required|integer', 'reason' => 'required|string|min:5|max:2000']);
+        $order_detail = OrderDetail::whereHas('order', fn ($query) => $query->where('user_id', auth()->id()))->findOrFail($request->id);
+        $item = (new \App\Http\Resources\V2\PurchaseHistoryItemsCollection(collect([$order_detail])))->resolve($request)['data'][0];
+        abort_unless($item['refund_button'], 422, 'This item is not eligible for a refund request.');
         $refund = new RefundRequest;
         $refund->user_id = auth()->user()->id;
         $refund->order_id = $order_detail->order_id;

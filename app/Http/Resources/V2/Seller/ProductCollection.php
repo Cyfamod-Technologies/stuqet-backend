@@ -3,6 +3,7 @@
 namespace App\Http\Resources\V2\Seller;
 
 use Illuminate\Http\Resources\Json\ResourceCollection;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 class ProductCollection extends ResourceCollection
 {
@@ -17,6 +18,8 @@ class ProductCollection extends ResourceCollection
 
         return [
             'data' => $this->collection->map(function ($data) {
+                // ResourceCollection may infer ProductResource for each item.
+                $data = $data instanceof JsonResource ? $data->resource : $data;
                 $qty = 0;
                 foreach ($data->stocks as $key => $stock) {
                     $qty += $stock->qty;

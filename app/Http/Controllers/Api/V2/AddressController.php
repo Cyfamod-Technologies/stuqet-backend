@@ -17,6 +17,18 @@ use App\Models\State;
 use App\Models\User;
 class AddressController extends Controller
 {
+    private function validateAddress(Request $request): void
+    {
+        $request->validate([
+            'address' => 'required|string|max:500', 'phone' => 'required|string|max:32',
+            'country_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('countries', 'id')->where('status', 1)],
+            'state_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('states', 'id')->where('country_id', $request->country_id)->where('status', 1)],
+            'city_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('cities', 'id')->where('state_id', $request->state_id)->where('status', 1)],
+            'area_id' => [\Illuminate\Validation\Rule::requiredIf(fn () => Area::where('city_id', $request->city_id)->where('status', 1)->exists()), 'nullable', 'integer', \Illuminate\Validation\Rule::exists('areas', 'id')->where('city_id', $request->city_id)->where('status', 1)],
+            'postal_code' => 'nullable|string|max:32',
+        ]);
+    }
+
     public function addresses()
     {
         return new AddressCollection(Address::where('user_id', auth()->user()->id)->get());
@@ -24,6 +36,7 @@ class AddressController extends Controller
 
     public function createShippingAddress(Request $request)
     {
+        $this->validateAddress($request);
         $address = new Address;
         $address->user_id = auth()->user()->id;
         $address->address = $request->address;
@@ -43,7 +56,8 @@ class AddressController extends Controller
 
     public function updateShippingAddress(Request $request)
     {
-        $address = Address::find($request->id);
+        $this->validateAddress($request);
+        $address = Address::where('user_id', auth()->id())->findOrFail($request->id);
         $address->address = $request->address;
         $address->country_id = $request->country_id;
         if ($request->country_id && !$request->state_id && $request->country_id != $address->country_id) {
@@ -65,7 +79,7 @@ class AddressController extends Controller
 
     public function updateShippingAddressLocation(Request $request)
     {
-        $address = Address::find($request->id);
+        $address = Address::where('user_id', auth()->id())->findOrFail($request->id);
         $address->latitude = $request->latitude;
         $address->longitude = $request->longitude;
         $address->save();
@@ -95,21 +109,16 @@ class AddressController extends Controller
 
     public function makeShippingAddressDefault(Request $request)
     {
-       
-
-        $address = Address::find($request->id);
-        if($request->set_billing){
-            Address::where('user_id', auth()->user()->id)->update(['set_billing' => 0]);
-            $address->set_billing = 1;
-        }else{
-             Address::where('user_id', auth()->user()->id)->update(['set_default' => 0]);
-            $address->set_default = 1;
-        }
-        $address->save();
-        return response()->json([
-            'result' => true,
-            'message' => translate('Default shipping information has been updated')
-        ]);
+        $input = $request->validate(['id' => 'required|integer', 'set_billing' => 'sometimes|boolean']);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($input) {
+            User::whereKey(auth()->id())->lockForUpdate()->firstOrFail();
+            $address = Address::where('user_id', auth()->id())->findOrFail($input['id']);
+            $field = !empty($input['set_billing']) ? 'set_billing' : 'set_default';
+            Address::where('user_id', auth()->id())->update([$field => 0]);
+            $address->$field = 1;
+            $address->save();
+        });
+        return $this->success('Default address updated');
     }
 
     public function updateAddressInCart(Request $request)

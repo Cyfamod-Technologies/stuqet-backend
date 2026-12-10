@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Api\V2;
 use App\Http\Controllers\OTPVerificationController;
 use App\Mail\GuestAccountOpeningMailManager;
 use App\Models\Address;
-use App\Models\BusinessSetting;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Notifications\AppEmailVerificationNotification;
@@ -37,7 +36,9 @@ class AuthController extends Controller
             'password.min' => translate('Minimum 6 digits required for password')
         );
         $validator = Validator::make($request->all(), [
-            'name' => 'required',
+            'name' => 'required|string|max:255',
+            'register_by' => 'required|in:email,phone',
+            'phone' => 'nullable|string|max:32',
             'password' => 'required|min:6|confirmed',
             'email_or_phone' => [
                 'required',
@@ -52,12 +53,17 @@ class AuthController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'result' => false,
-                'message' => $validator->errors()->all()
-            ]);
+                'message' => $validator->errors()->all(),
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
         $user = new User();
         $user->name = $request->name;
+        $user->user_type = 'customer';
+        if ($request->register_by === 'email') {
+            $user->phone = $request->phone;
+        }
         if ($request->register_by == 'email') {
 
             $user->email = $request->email_or_phone;
@@ -72,8 +78,8 @@ class AuthController extends Controller
 
         $user->email_verified_at = null;
         if ($user->email != null) {
-            if (BusinessSetting::where('type', 'email_verification')->first()->value != 1) {
-                $user->email_verified_at = date('Y-m-d H:m:s');
+            if (get_setting('email_verification') != 1) {
+                $user->email_verified_at = now();
             }
         }
 
@@ -90,8 +96,6 @@ class AuthController extends Controller
         }
 
         $user->save();
-        //create token
-        $user->createToken('tokens')->plainTextToken;
 
         $tempUserId = $request->has('temp_user_id') ? $request->temp_user_id : null;
         return $this->loginSuccess($user, '', $tempUserId);
@@ -124,7 +128,9 @@ class AuthController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->verification_code == $request->verification_code) {
+        $request->validate(['verification_code' => 'required|digits:6']);
+
+        if ($user->verification_code !== null && hash_equals((string) $user->verification_code, (string) $request->verification_code)) {
             $user->email_verified_at = date('Y-m-d H:i:s');
             $user->verification_code = null;
             $user->save();
@@ -232,7 +238,11 @@ class AuthController extends Controller
 
     public function user(Request $request)
     {
-        return response()->json($request->user());
+        $user = $request->user();
+        $data = $user->makeHidden(['verification_code'])->toArray();
+        $data['email_verified'] = $user->email_verified_at !== null;
+        $data['avatar_url'] = $user->avatar_original ? uploaded_asset($user->avatar_original) : $user->avatar;
+        return response()->json($data);
     }
 
     public function logout(Request $request)

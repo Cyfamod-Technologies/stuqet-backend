@@ -56,6 +56,7 @@ class SellerFileUploadController extends Controller
 
     public function upload(Request $request)
     {
+        $request->validate(['aiz_file' => 'required|file|max:10240']);
         $type = array(
             "jpg" => "image",
             "jpeg" => "image",
@@ -117,13 +118,14 @@ class SellerFileUploadController extends Controller
                     }
 
                     $path = $request->file('aiz_file')->store('uploads/all', 'local');
+                    $localPath = Storage::disk('local')->path($path);
                     $size = $request->file('aiz_file')->getSize();
 
                     // Return MIME type ala mimetype extension
                     $finfo = finfo_open(FILEINFO_MIME_TYPE);
 
                     // Get the MIME type of the file
-                    $file_mime = finfo_file($finfo, base_path('public/') . $path);
+                    $file_mime = finfo_file($finfo, $localPath);
 
                     if ($type[$extension] == 'image' && get_setting('disable_image_optimization') != 1) {
                         try {
@@ -139,7 +141,7 @@ class SellerFileUploadController extends Controller
                                     $constraint->aspectRatio();
                                 });
                             }
-                            $img->save(base_path('public/') . $path);
+                            $img->save($localPath);
                             clearstatcache();
                             $size = $img->filesize();
                         } catch (\Exception $e) {
@@ -150,14 +152,14 @@ class SellerFileUploadController extends Controller
                     if (env('FILESYSTEM_DRIVER') == 's3') {
                         Storage::disk('s3')->put(
                             $path,
-                            file_get_contents(base_path('public/') . $path),
+                            file_get_contents($localPath),
                             [
                                 'visibility' => 'public',
                                 'ContentType' =>  $extension == 'svg' ? 'image/svg+xml' : $file_mime
                             ]
                         );
                         if ($arr[0] != 'updates') {
-                            unlink(base_path('public/') . $path);
+                            unlink($localPath);
                         }
                     }
 
