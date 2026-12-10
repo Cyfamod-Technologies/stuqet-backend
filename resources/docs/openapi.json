@@ -272,7 +272,7 @@
                                 "type": "object",
                                 "properties": {
                                     "verification_code": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): verification_code = required|digits:6."
                                     }
                                 },
                                 "additionalProperties": true
@@ -424,6 +424,10 @@
                                         "type": "string",
                                         "description": "Optional guest cart identifier."
                                     },
+                                    "identity_matrix": {
+                                        "type": "string",
+                                        "description": "Legacy customer login field; send web for Stuqet web login."
+                                    },
                                     "g-recaptcha-response": {
                                         "type": "string",
                                         "description": "Required when the relevant reCAPTCHA setting is enabled."
@@ -438,7 +442,8 @@
                                 "login_by": "email",
                                 "email": "developer@example.com",
                                 "password": "replace-with-test-account-password",
-                                "user_type": "customer"
+                                "user_type": "customer",
+                                "identity_matrix": "web"
                             }
                         }
                     }
@@ -484,7 +489,7 @@
                 ],
                 "summary": "Confirm Reset",
                 "operationId": "post_api_v2_auth_password_confirm_reset_3ded525b",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Customer recovery requires email_or_phone, user_type=customer, verification_code, password and password_confirmation. Customer codes expire after ten minutes, allow five attempts, and are single-use. Successful customer reset revokes existing API tokens.",
                 "security": [
                     {
                         "SystemKey": []
@@ -514,17 +519,27 @@
                                 "type": "object",
                                 "properties": {
                                     "email_or_phone": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): email_or_phone = required|email."
+                                        "type": "string",
+                                        "description": "Required account email for customer recovery."
                                     },
                                     "password": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): password = required|string|min:6|confirmed.",
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): password = required|string|min:8|confirmed. Validation declaration (may be conditional): password = required|string|min:6|confirmed.",
                                         "type": "string"
                                     },
                                     "user_type": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "type": "string",
+                                        "enum": [
+                                            "customer",
+                                            "seller"
+                                        ],
+                                        "description": "Send customer for the email-bound customer recovery flow."
                                     },
                                     "verification_code": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): verification_code = required|digits:6."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): verification_code = required|digits:6. Validation declaration (may be conditional): verification_code = required|digits:6."
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "format": "password"
                                     }
                                 },
                                 "additionalProperties": true
@@ -541,7 +556,7 @@
                 ],
                 "summary": "Forget Request",
                 "operationId": "post_api_v2_auth_password_forget_request_c7692355",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Customer recovery uses user_type=customer and email_or_phone, with send_code_by=email (request) or verify_by=email (resend). Customer requests have a sixty-second resend cooldown and return the same success message for unknown accounts.",
                 "security": [
                     {
                         "SystemKey": []
@@ -571,13 +586,19 @@
                                 "type": "object",
                                 "properties": {
                                     "email_or_phone": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "type": "string",
+                                        "description": "Required account email for customer recovery."
                                     },
                                     "send_code_by": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): send_code_by = required|in:email."
                                     },
                                     "user_type": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "type": "string",
+                                        "enum": [
+                                            "customer",
+                                            "seller"
+                                        ],
+                                        "description": "Send customer for the email-bound customer recovery flow."
                                     }
                                 },
                                 "additionalProperties": true
@@ -594,7 +615,7 @@
                 ],
                 "summary": "Resend Code",
                 "operationId": "post_api_v2_auth_password_resend_code_60f70c78",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Customer recovery uses user_type=customer and email_or_phone, with send_code_by=email (request) or verify_by=email (resend). Customer requests have a sixty-second resend cooldown and return the same success message for unknown accounts.",
                 "security": [
                     {
                         "SystemKey": []
@@ -624,13 +645,19 @@
                                 "type": "object",
                                 "properties": {
                                     "email_or_phone": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "type": "string",
+                                        "description": "Required account email for customer recovery."
                                     },
                                     "user_type": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "type": "string",
+                                        "enum": [
+                                            "customer",
+                                            "seller"
+                                        ],
+                                        "description": "Send customer for the email-bound customer recovery flow."
                                     },
                                     "verify_by": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): verify_by = required|in:email."
                                     }
                                 },
                                 "additionalProperties": true
@@ -712,12 +739,17 @@
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
                                     "name": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): name = required."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): name = required|string|max:255.",
+                                        "type": "string"
                                     },
                                     "password": {
                                         "type": "string",
                                         "format": "password",
                                         "minLength": 6
+                                    },
+                                    "phone": {
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): phone = nullable|string|max:32.",
+                                        "type": "string"
                                     },
                                     "register_by": {
                                         "type": "string",

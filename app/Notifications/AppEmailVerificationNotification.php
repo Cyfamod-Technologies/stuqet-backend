@@ -15,7 +15,7 @@ class AppEmailVerificationNotification extends Notification
 {
     use Queueable;
 
-    public function __construct()
+    public function __construct(private ?string $code = null)
     {
     }
 
@@ -28,7 +28,7 @@ class AppEmailVerificationNotification extends Notification
     {
         $array['view'] = 'emails.app_verification';
         $array['subject'] = translate('Email Verification');
-        $array['content'] = translate('Please enter the code:').' '.$notifiable->verification_code;
+        $array['content'] = translate('Please enter the code:').' '.($this->code ?? $notifiable->verification_code);
 
         return (new MailMessage)
             ->view('emails.app_verification', ['array' => $array])

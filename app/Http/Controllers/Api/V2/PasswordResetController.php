@@ -24,6 +24,11 @@ class PasswordResetController extends Controller
                 Rule::when(get_setting('google_recaptcha') == 1 && get_setting('recaptcha_forgot_password') == 1, ['required', new Recaptcha()], ['sometimes'])
             ],
         ]);
+        if ($request->user_type === 'customer') {
+            $request->validate(['email_or_phone' => 'required|email', 'send_code_by' => 'required|in:email']);
+            app(\App\Services\CustomerPasswordReset::class)->send($request->email_or_phone);
+            return response()->json(['result' => true, 'message' => 'If the account exists, a reset code has been sent.']);
+        }
         if ($request->send_code_by == 'email') {
             $user = User::where('email', $request->email_or_phone)
                 ->when($request->user_type === 'seller', fn ($query) => $query->where('user_type', 'seller'))
@@ -64,6 +69,15 @@ class PasswordResetController extends Controller
 
     public function confirmReset(Request $request)
     {
+        if ($request->user_type === 'customer') {
+            $request->validate([
+                'email_or_phone' => 'required|email',
+                'verification_code' => 'required|digits:6',
+                'password' => 'required|string|min:8|confirmed',
+            ]);
+            app(\App\Services\CustomerPasswordReset::class)->reset($request->email_or_phone, $request->verification_code, $request->password);
+            return response()->json(['result' => true, 'message' => 'Your password is reset. Please log in.']);
+        }
         if ($request->user_type === 'seller') {
             $request->validate([
                 'email_or_phone' => 'required|email',
@@ -94,6 +108,11 @@ class PasswordResetController extends Controller
 
     public function resendCode(Request $request)
     {
+        if ($request->user_type === 'customer') {
+            $request->validate(['email_or_phone' => 'required|email', 'verify_by' => 'required|in:email']);
+            app(\App\Services\CustomerPasswordReset::class)->send($request->email_or_phone);
+            return response()->json(['result' => true, 'message' => 'If the account exists, a reset code has been sent.']);
+        }
 
         if ($request->verify_by == 'email') {
             $user = User::where('email', $request->email_or_phone)
