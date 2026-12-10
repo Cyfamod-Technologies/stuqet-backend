@@ -29,9 +29,9 @@ class AddressCollection extends ResourceCollection
                     'state_id' =>  (int) $data->state_id,
                     'city_id' =>  (int) $data->city_id, 
                     'area_id' =>  (int) $data->area_id,                    
-                    'country_name' => $data->country->name,
+                    'country_name' => $data->country?->name ?? '',
                     'state_name' => optional($data->state)->name,
-                    'city_name' => $data->city->name,
+                    'city_name' => $data->city?->name ?? '',
                     'area_name' => optional($data->area)->name,
                     'postal_code' => $data->postal_code,
                     'phone' => $data->phone,
@@ -56,7 +56,8 @@ class AddressCollection extends ResourceCollection
 
     private function isValidAddress($address)
     {
-        $city = optional($address->city);
+        if (!$address->country || !$address->city) return false;
+        $city = $address->city;
         $has_area_id = !is_null($address->area_id);
         $city_status = $city->status;
         $active_area_exists = $city->areas()->where('status', 1)->exists();

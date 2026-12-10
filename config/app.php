@@ -2,6 +2,7 @@
 
 return [
 
+    'customer_url' => env('CUSTOMER_APP_URL', 'http://localhost:5100'),
     'web_frontend_status' => env('WEB_FRONTEND_STATUS', 'enable'),
     'force_https' => filter_var(env('FORCE_HTTPS', 'Off'), FILTER_VALIDATE_BOOLEAN),
     'trusted_proxies' => env('TRUSTED_PROXIES') === '*'

@@ -16,7 +16,7 @@ class FollowSellerController extends Controller
     public function index()
     {
         $followed_sellers = FollowSeller::query()
-            ->with('shop')
+            ->with('shop')->whereHas('shop')
             ->where('user_id', auth()->user()->id)
             ->orderBy('shop_id', 'asc')
             ->paginate(10);
@@ -32,6 +32,7 @@ class FollowSellerController extends Controller
      */
     public function store($shop_id)
     {
+        \App\Models\Shop::findOrFail($shop_id);
         if (auth()->user()->user_type == 'customer') {
             $followed_seller = FollowSeller::where('user_id', auth()->user()->id)->where('shop_id', $shop_id)->first();
             if ($followed_seller == null) {

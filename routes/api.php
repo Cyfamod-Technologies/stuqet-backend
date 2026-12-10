@@ -5,6 +5,11 @@ namespace App\Http\Controllers\Api\V2;
 use App\Http\Middleware\EnsureSystemKey;
 use Illuminate\Support\Facades\Route;
 
+Route::get('v2/customer-payments/paystack/callback', [CustomerPaymentController::class, 'callback'])
+    ->withoutMiddleware(EnsureSystemKey::class)->name('api.customer-payments.callback');
+Route::post('v2/customer-payments/paystack/webhook', [CustomerPaymentController::class, 'webhook'])
+    ->withoutMiddleware(EnsureSystemKey::class);
+
 Route::group(['prefix' => 'v2/auth', 'middleware' => ['app_language']], function () {
 
     Route::post('info', [AuthController::class, 'getUserInfoByAccessToken']);
@@ -34,6 +39,16 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
 
     Route::get('schools', [SchoolController::class, 'index']);
     Route::get('schools/{id}', [SchoolController::class, 'show']);
+
+    Route::middleware(['auth:sanctum', 'app_user_unbanned'])->group(function () {
+        Route::get('reviews/mine', [ReviewController::class, 'mine']);
+        Route::get('support/tickets', [CustomerSupportController::class, 'index']);
+        Route::post('support/tickets', [CustomerSupportController::class, 'store']);
+        Route::get('support/tickets/{id}', [CustomerSupportController::class, 'show']);
+        Route::post('support/tickets/{id}/reply', [CustomerSupportController::class, 'reply']);
+        Route::post('wallet/recharge', [CustomerPaymentController::class, 'recharge']);
+        Route::post('order/pay', [CustomerPaymentController::class, 'payOrder']);
+    });
 
     //auth controller
     Route::post('guest-user-account-create', [AuthController::class, 'guestUserAccountCreate']);

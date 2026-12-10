@@ -1,0 +1,215 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class CustomerAccountTest extends TestCase
+{
+    private User $customer;
+    private string $token;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.default' => 'account_test', 'database.connections.account_test' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''], 'app.system_key' => 'test-key', 'paystack.secretKey' => 'test-secret', 'app.customer_url' => 'http://localhost:5100']);
+        Cache::flush(); Notification::fake(); Http::preventStrayRequests();
+        Schema::create('users', function (Blueprint $table) {
+            $table->id(); $table->string('name'); $table->string('email')->nullable(); $table->string('phone')->nullable(); $table->string('password');
+            $table->string('user_type')->default('customer'); $table->boolean('banned')->default(false); $table->decimal('balance', 12, 2)->default(10000);
+            $table->timestamp('email_verified_at')->nullable(); $table->string('verification_code')->nullable(); $table->string('avatar')->nullable(); $table->integer('avatar_original')->nullable(); $table->timestamps();
+        });
+        Schema::create('personal_access_tokens', function (Blueprint $table) { $table->id(); $table->morphs('tokenable'); $table->string('name'); $table->string('token', 64); $table->text('abilities')->nullable(); $table->timestamp('last_used_at')->nullable(); $table->timestamp('expires_at')->nullable(); $table->timestamps(); });
+        foreach (['translations', 'app_translations'] as $name) Schema::create($name, function (Blueprint $table) { $table->id(); $table->string('lang'); $table->string('lang_key'); $table->text('lang_value'); $table->timestamps(); });
+        Schema::create('uploads', function (Blueprint $table) { $table->id(); $table->string('external_link')->nullable(); $table->string('file_name')->nullable(); $table->softDeletes(); });
+        Schema::create('shops', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->string('name'); $table->string('slug'); $table->integer('logo')->nullable(); $table->decimal('rating', 5, 2)->default(4); $table->integer('num_of_reviews')->default(0); $table->boolean('verification_status')->default(1); $table->integer('school_id')->nullable(); $table->timestamps(); });
+        Schema::create('schools', function (Blueprint $table) { $table->id(); $table->string('name'); $table->string('code')->nullable(); });
+        Schema::create('products', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->string('name'); $table->string('slug'); $table->integer('thumbnail_img')->nullable(); $table->integer('published')->default(1); $table->integer('approved')->default(1); $table->integer('auction_product')->default(0); $table->integer('wholesale_product')->default(0); $table->string('added_by')->default('admin'); $table->decimal('unit_price', 12, 2)->default(2000); $table->decimal('rating', 5, 2)->default(4); $table->string('choice_options')->nullable(); $table->string('colors')->nullable(); $table->integer('digital')->default(0); $table->timestamps(); });
+        Schema::create('product_translations', function (Blueprint $table) { $table->id(); $table->integer('product_id'); $table->string('lang'); $table->string('name'); });
+        Schema::create('product_stocks', function (Blueprint $table) { $table->id(); $table->integer('product_id'); $table->integer('qty')->default(7); });
+        Schema::create('product_taxes', function (Blueprint $table) { $table->id(); $table->integer('product_id'); });
+        Schema::create('reviews', function (Blueprint $table) { $table->id(); $table->integer('product_id'); $table->integer('user_id'); $table->integer('rating'); $table->text('comment'); $table->text('photos')->nullable(); $table->integer('viewed')->default(0); $table->integer('status')->default(1); $table->timestamps(); });
+        Schema::create('orders', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('seller_id')->default(999); $table->string('code'); $table->string('shipping_address')->nullable(); $table->string('shipping_type')->default('home_delivery'); $table->string('payment_type')->default('paystack'); $table->string('payment_status')->default('unpaid'); $table->string('delivery_status')->default('pending'); $table->decimal('grand_total', 12, 2)->default(2000); $table->decimal('coupon_discount', 12, 2)->default(0); $table->integer('date')->default(1796990400); $table->string('delivered_date')->nullable(); $table->string('payment_details')->nullable(); $table->integer('commission_calculated')->default(0); $table->integer('notified')->default(1); $table->timestamps(); });
+        Schema::create('order_details', function (Blueprint $table) { $table->id(); $table->integer('order_id'); $table->integer('product_id')->nullable(); $table->integer('quantity')->default(2); $table->decimal('price', 12, 2)->default(2000); $table->decimal('tax', 12, 2)->default(0); $table->decimal('shipping_cost', 12, 2)->default(0); $table->string('variation')->default(''); $table->string('payment_status')->default('unpaid'); $table->string('delivery_status')->default('pending'); $table->timestamps(); });
+        foreach (['carts', 'wishlists'] as $name) Schema::create($name, function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('product_id')->nullable(); $table->timestamps(); });
+        Schema::create('follow_sellers', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('shop_id'); $table->timestamps(); });
+        Schema::create('wallets', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->decimal('amount', 12, 2); $table->string('payment_method'); $table->text('payment_details')->nullable(); $table->integer('offline_payment')->default(0); $table->integer('approval')->default(1); $table->timestamps(); });
+        Schema::create('notifications', function (Blueprint $table) { $table->uuid('id')->primary(); $table->string('type'); $table->morphs('notifiable'); $table->text('data'); $table->integer('notification_type_id')->nullable(); $table->timestamp('read_at')->nullable(); $table->timestamps(); });
+        Schema::create('notification_types', function (Blueprint $table) { $table->id(); $table->string('type'); $table->text('default_text'); $table->integer('image')->nullable(); });
+        Schema::create('notification_type_translations', function (Blueprint $table) { $table->id(); $table->integer('notification_type_id'); $table->string('lang'); $table->text('default_text'); });
+        Schema::create('tickets', function (Blueprint $table) { $table->id(); $table->bigInteger('code'); $table->integer('user_id'); $table->string('subject'); $table->text('details'); $table->string('status'); $table->integer('viewed'); $table->integer('client_viewed'); $table->timestamps(); });
+        Schema::create('ticket_replies', function (Blueprint $table) { $table->id(); $table->integer('ticket_id'); $table->integer('user_id'); $table->text('reply'); $table->timestamps(); });
+        foreach (['countries', 'states', 'cities', 'areas'] as $name) Schema::create($name, function (Blueprint $table) use ($name) { $table->id(); $table->string('name'); $table->integer('status')->default(1); if ($name === 'states' || $name === 'cities') $table->integer('country_id'); if ($name === 'cities') $table->integer('state_id'); if ($name === 'areas') $table->integer('city_id'); });
+        Schema::create('addresses', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->string('address'); $table->integer('country_id'); $table->integer('state_id'); $table->integer('city_id'); $table->integer('area_id')->nullable(); $table->string('postal_code')->nullable(); $table->string('phone'); $table->integer('set_default')->default(0); $table->integer('set_billing')->default(0); $table->timestamps(); });
+        Schema::create('payment_methods', function (Blueprint $table) { $table->id(); $table->string('name'); $table->integer('active'); $table->string('addon_identifier')->nullable(); });
+        DB::table('payment_methods')->insert(['name' => 'paystack', 'active' => 1]);
+        Schema::create('addons', function (Blueprint $table) { $table->id(); $table->string('unique_identifier'); $table->integer('activated'); });
+        Schema::create('coupons', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->string('code'); $table->string('type'); $table->text('details'); $table->integer('start_date'); $table->integer('end_date'); $table->integer('discount'); $table->string('discount_type'); $table->timestamps(); });
+        Cache::put('business_settings', collect(array_map(fn ($type, $value) => (object) compact('type', 'value'), ['paystack', 'decimal_separator', 'no_of_decimals', 'symbol_format', 'vendor_system_activation'], [1, 1, 2, 1, 0])));
+        $this->withSession(['currency_symbol' => '₦']);
+        $this->customer = new User; $this->customer->name = 'Customer'; $this->customer->email = 'customer@example.com'; $this->customer->password = Hash::make('Original123!'); $this->customer->user_type = 'customer'; $this->customer->save();
+        $this->token = $this->customer->createToken('customer')->plainTextToken;
+        $this->withHeader('System-Key', 'test-key')->withToken($this->token);
+    }
+
+    private function product(): int
+    {
+        $id = DB::table('products')->insertGetId(['user_id' => $this->customer->id, 'name' => 'Notebook', 'slug' => 'notebook']);
+        DB::table('product_stocks')->insert(['product_id' => $id]); return $id;
+    }
+
+    private function order(array $data = []): int
+    {
+        $id = DB::table('orders')->insertGetId(array_merge(['user_id' => $this->customer->id, 'code' => 'ORDER-'.random_int(100,999), 'created_at' => now(), 'updated_at' => now()], $data));
+        DB::table('order_details')->insert(['order_id' => $id, 'product_id' => $this->product(), 'delivery_status' => $data['delivery_status'] ?? 'pending', 'created_at' => now(), 'updated_at' => now()]); return $id;
+    }
+
+    public function test_dashboard_and_purchase_history_include_owned_items_and_filter_states(): void
+    {
+        $id = $this->order(); $this->order(['user_id' => 999]); $this->order(['delivery_status' => 'picked_up']);
+        $this->getJson('/api/v2/profile/counters')->assertOk()->assertJsonPath('order_count', 2)->assertJsonPath('unread_notifications', 0);
+        $this->getJson('/api/v2/purchase-history')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.items.0.product_name', 'Notebook');
+        $this->getJson('/api/v2/purchase-history?delivery_status=on_the_way')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v2/purchase-history-details/'.$id)->assertOk()->assertJsonPath('data.0.items.0.quantity', 2);
+        $this->getJson('/api/v2/purchase-history-items/999')->assertNotFound();
+    }
+
+    public function test_wishlist_following_and_coupon_lists_return_real_saved_records(): void
+    {
+        $product = $this->product();
+        $this->getJson('/api/v2/wishlists-add-product/notebook')->assertOk();
+        $this->getJson('/api/v2/wishlists')->assertOk()->assertJsonPath('data.0.product.id', $product)->assertJsonPath('data.0.product.in_stock', true);
+        DB::table('shops')->insert(['user_id' => $this->customer->id, 'name' => 'Campus shop', 'slug' => 'campus-shop']);
+        $this->getJson('/api/v2/followed-seller/store/1')->assertJsonPath('result', true);
+        $this->getJson('/api/v2/followed-seller')->assertOk()->assertJsonPath('data.0.shop_name', 'Campus shop')->assertJsonPath('data.0.followers', 1);
+        DB::table('users')->where('id', $this->customer->id)->update(['user_type' => 'admin']);
+        DB::table('coupons')->insert(['user_id' => $this->customer->id, 'code' => 'CAMPUS10', 'type' => 'cart_base', 'details' => '{"min_buy":1000,"max_discount":500}', 'start_date' => now()->subDay()->timestamp, 'end_date' => now()->addDay()->timestamp, 'discount' => 10, 'discount_type' => 'percent']);
+        $this->getJson('/api/v2/coupon-list')->assertOk()->assertJsonPath('data.0.code', 'CAMPUS10');
+        $this->getJson('/api/v2/wishlists-remove-product/notebook')->assertOk();
+        $this->getJson('/api/v2/followed-seller/remove/1')->assertJsonPath('result', true);
+    }
+
+    public function test_addresses_validate_locations_and_reject_other_customers_changes(): void
+    {
+        DB::table('countries')->insert(['id' => 1, 'name' => 'Nigeria']); DB::table('states')->insert(['id' => 1, 'name' => 'Lagos', 'country_id' => 1]); DB::table('cities')->insert(['id' => 1, 'name' => 'Yaba', 'state_id' => 1, 'country_id' => 1]);
+        $input = ['address' => 'Campus gate', 'phone' => '+2348031234567', 'country_id' => 1, 'state_id' => 1, 'city_id' => 1];
+        $this->postJson('/api/v2/user/shipping/create', $input)->assertJsonPath('result', true);
+        $this->getJson('/api/v2/user/shipping/address')->assertOk()->assertJsonPath('data.0.city_name', 'Yaba');
+        $this->postJson('/api/v2/user/shipping/update', ['id' => 1] + $input)->assertJsonPath('result', true);
+        $this->postJson('/api/v2/user/shipping/make_default', ['id' => 1])->assertJsonPath('result', true);
+        $this->postJson('/api/v2/user/shipping/create', array_merge($input, ['city_id' => 999]))->assertUnprocessable();
+        DB::table('addresses')->where('id', 1)->update(['user_id' => 999]);
+        $this->postJson('/api/v2/user/shipping/update', ['id' => 1] + $input)->assertNotFound();
+        $this->postJson('/api/v2/user/shipping/make_default', ['id' => 1])->assertNotFound();
+    }
+
+    public function test_reviews_are_scoped_to_delivered_products_and_can_be_submitted(): void
+    {
+        $this->order(['delivery_status' => 'delivered']); $this->order(['user_id' => 999, 'delivery_status' => 'delivered']);
+        $this->getJson('/api/v2/reviews/mine')->assertOk()->assertJsonCount(1, 'pending')->assertJsonCount(0, 'written');
+        $this->postJson('/api/v2/reviews/submit', ['product_id' => 1, 'rating' => 5, 'comment' => 'Very useful notebook.'])->assertJsonPath('result', true);
+        $this->getJson('/api/v2/reviews/mine')->assertJsonCount(0, 'pending')->assertJsonPath('written.0.rating', 5);
+        $this->postJson('/api/v2/reviews/submit', ['product_id' => 2, 'rating' => 5, 'comment' => 'Not my purchase.'])->assertJsonPath('result', false);
+    }
+
+    public function test_customer_support_threads_are_saved_and_private(): void
+    {
+        $id = $this->postJson('/api/v2/support/tickets', ['category' => 'orders', 'subject' => 'My order', 'message' => 'Please help me with this order.'])->assertCreated()->json('id');
+        $this->postJson('/api/v2/support/tickets/'.$id.'/reply', ['message' => 'Here is more information.'])->assertJsonPath('result', true);
+        $this->getJson('/api/v2/support/tickets')->assertJsonPath('data.0.category', 'orders');
+        $this->getJson('/api/v2/support/tickets/'.$id)->assertJsonCount(2, 'data.messages');
+        DB::table('tickets')->update(['user_id' => 999]);
+        $this->getJson('/api/v2/support/tickets/'.$id)->assertNotFound();
+        $this->postJson('/api/v2/support/tickets/'.$id.'/reply', ['message' => 'Attempted access'])->assertNotFound();
+    }
+
+    public function test_profile_saves_password_checks_current_password_and_keeps_this_session(): void
+    {
+        $this->postJson('/api/v2/profile/update', ['name' => 'Updated customer', 'phone' => '+2348031234567'])->assertJsonPath('result', true);
+        $this->assertSame('Updated customer', $this->customer->fresh()->name);
+        $payload = ['current_password' => 'wrong', 'password' => 'Changed123!', 'password_confirmation' => 'Changed123!'];
+        $this->postJson('/api/v2/profile/update', $payload)->assertUnprocessable();
+        $this->customer->createToken('another device');
+        $this->postJson('/api/v2/profile/update', array_merge($payload, ['current_password' => 'Original123!']))->assertJsonPath('result', true);
+        $this->assertTrue(Hash::check('Changed123!', $this->customer->fresh()->password));
+        $this->assertSame(1, $this->customer->tokens()->count());
+    }
+
+    public function test_notifications_keep_unread_state_and_delete_only_owned_ids(): void
+    {
+        foreach ([['mine', $this->customer->id], ['other', 999]] as [$id, $userId]) DB::table('notifications')->insert(['id' => $id, 'type' => 'AccountUpdate', 'notifiable_type' => User::class, 'notifiable_id' => $userId, 'data' => '{"message":"Account updated"}', 'created_at' => now(), 'updated_at' => now()]);
+        $this->getJson('/api/v2/all-notification')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.read_at', null);
+        $this->getJson('/api/v2/profile/counters')->assertJsonPath('unread_notifications', 1);
+        $this->getJson('/api/v2/notifications/mark-as-read')->assertJsonPath('result', true);
+        $this->getJson('/api/v2/profile/counters')->assertJsonPath('unread_notifications', 0);
+        $this->postJson('/api/v2/notifications/bulk-delete', ['notification_ids' => ['mine', 'other']])->assertJsonPath('result', true);
+        $this->assertSame(['other'], DB::table('notifications')->pluck('id')->all());
+        DB::table('notifications')->insert(['id' => 'mine-legacy', 'type' => 'AccountUpdate', 'notifiable_type' => User::class, 'notifiable_id' => $this->customer->id, 'data' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+        $this->postJson('/api/v2/notifications/bulk-delete', ['notification_ids' => '[mine-legacy, other]'])->assertJsonPath('result', true);
+        $this->assertSame(['other'], DB::table('notifications')->pluck('id')->all());
+    }
+
+    public function test_wallet_order_payment_debits_once_and_rejects_other_users_orders(): void
+    {
+        $id = $this->order(); $foreign = $this->order(['user_id' => 999]);
+        $this->postJson('/api/v2/order/pay', ['order_id' => $foreign, 'payment_type' => 'wallet'])->assertNotFound();
+        $this->postJson('/api/v2/order/pay', ['order_id' => $id, 'payment_type' => 'wallet'])->assertJsonPath('result', true);
+        $this->assertEquals(8000, $this->customer->fresh()->balance);
+        $this->assertSame('paid', DB::table('order_details')->where('order_id', $id)->value('payment_status'));
+        $this->getJson('/api/v2/wallet/history')->assertOk()->assertJsonPath('data.0.type', 'debit');
+        $this->getJson('/api/v2/wallet/balance')->assertOk()->assertJsonPath('balance', '₦8,000.00');
+        $this->postJson('/api/v2/order/pay', ['order_id' => $id, 'payment_type' => 'wallet'])->assertUnprocessable();
+        $this->assertEquals(8000, $this->customer->fresh()->balance);
+    }
+
+    public function test_insufficient_wallet_balance_and_foreign_order_actions_are_rejected(): void
+    {
+        $id = $this->order(['grand_total' => 20000]);
+        $foreign = $this->order(['user_id' => 999]);
+        $this->postJson('/api/v2/order/pay', ['order_id' => $id, 'payment_type' => 'wallet'])->assertUnprocessable();
+        $this->assertEquals(10000, $this->customer->fresh()->balance);
+        $this->getJson('/api/v2/purchase-history-details/'.$foreign)->assertNotFound();
+        $this->getJson('/api/v2/re-order/'.$foreign)->assertNotFound();
+        $this->postJson('/api/v2/refund-request/send', ['id' => DB::table('order_details')->where('order_id', $foreign)->value('id'), 'reason' => 'Wrong account'])->assertNotFound();
+    }
+
+    public function test_payment_amount_mismatches_and_unsigned_webhooks_do_not_credit_wallets(): void
+    {
+        $intent = null;
+        Http::fake(function ($request) use (&$intent) {
+            if (str_ends_with($request->url(), '/initialize')) { $intent = json_decode($request['metadata'], true); return Http::response(['status' => true, 'data' => ['authorization_url' => 'https://checkout.paystack.com/test']]); }
+            return Http::response(['status' => true, 'data' => ['status' => 'success', 'reference' => $intent['stuqet_customer']['reference'], 'amount' => 1, 'currency' => 'NGN', 'metadata' => $intent]]);
+        });
+        $this->postJson('/api/v2/wallet/recharge', ['amount' => 500, 'payment_type' => 'paystack'])->assertOk();
+        $this->getJson('/api/v2/customer-payments/paystack/callback?reference='.$intent['stuqet_customer']['reference'])->assertUnprocessable();
+        $this->postJson('/api/v2/customer-payments/paystack/webhook', ['event' => 'charge.success', 'data' => ['reference' => $intent['stuqet_customer']['reference'], 'metadata' => $intent]])->assertForbidden();
+        $this->assertEquals(10000, $this->customer->fresh()->balance);
+        $this->assertSame(0, DB::table('wallets')->count());
+    }
+
+    public function test_paystack_recharge_verifies_server_amount_and_is_idempotent(): void
+    {
+        $intent = null;
+        Http::fake(function ($request) use (&$intent) {
+            if (str_ends_with($request->url(), '/initialize')) { $intent = json_decode($request['metadata'], true); return Http::response(['status' => true, 'data' => ['authorization_url' => 'https://checkout.paystack.com/test']]); }
+            return Http::response(['status' => true, 'data' => ['status' => 'success', 'reference' => $intent['stuqet_customer']['reference'], 'amount' => 50000, 'currency' => 'NGN', 'metadata' => $intent]]);
+        });
+        $this->postJson('/api/v2/wallet/recharge', ['amount' => 500, 'payment_type' => 'paystack', 'user_id' => 999])->assertJsonPath('redirect_url', 'https://checkout.paystack.com/test');
+        $this->assertEquals(10000, $this->customer->fresh()->balance);
+        $reference = $intent['stuqet_customer']['reference'];
+        $this->get('/api/v2/customer-payments/paystack/callback?reference='.$reference)->assertRedirect('http://localhost:5100/account/wallet?payment=success');
+        $this->get('/api/v2/customer-payments/paystack/callback?reference='.$reference)->assertRedirect();
+        $body = json_encode(['event' => 'charge.success', 'data' => ['reference' => $reference, 'metadata' => $intent]]);
+        $this->call('POST', '/api/v2/customer-payments/paystack/webhook', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_PAYSTACK_SIGNATURE' => hash_hmac('sha512', $body, 'test-secret')], $body)->assertOk();
+        $this->assertEquals(10500, $this->customer->fresh()->balance);
+        $this->assertSame(1, DB::table('wallets')->count());
+    }
+}

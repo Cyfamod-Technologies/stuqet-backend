@@ -238,7 +238,11 @@ class AuthController extends Controller
 
     public function user(Request $request)
     {
-        return response()->json($request->user()->makeHidden(['verification_code']));
+        $user = $request->user();
+        $data = $user->makeHidden(['verification_code'])->toArray();
+        $data['email_verified'] = $user->email_verified_at !== null;
+        $data['avatar_url'] = $user->avatar_original ? uploaded_asset($user->avatar_original) : $user->avatar;
+        return response()->json($data);
     }
 
     public function logout(Request $request)

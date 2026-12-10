@@ -39,7 +39,7 @@ class PurchaseHistoryItemsCollection extends ResourceCollection
                     } else if ($data->refund_request != null && $data->refund_request->refund_status == 1) {
                         $refund_label = "Approved";
                         $refund_request_status = $data->refund_request->refund_status;
-                    } else if ($data->product->refundable != 0) {
+                    } else if ($data->product && $data->product->refundable != 0) {
                         $refund_label = "N/A";
                     } else {
                         $refund_label = "Non-refundable";
@@ -47,8 +47,12 @@ class PurchaseHistoryItemsCollection extends ResourceCollection
                 }
                 return [
                     'id' => $data->id,
-                    'product_id' => $data->product->id,
-                    'product_name' => $data->product->name,
+                    'product_id' => (int) $data->product_id,
+                    'product_name' => $data->product?->name ?? 'Unavailable product',
+                    'product_slug' => $data->product?->slug,
+                    'product_image' => $data->product ? uploaded_asset($data->product->thumbnail_img) : null,
+                    'reviewed' => \App\Models\Review::where('user_id', auth()->id())->where('product_id', $data->product_id)->exists(),
+                    'reviewable' => $data->product !== null && $data->delivery_status === 'delivered' && !\App\Models\Review::where('user_id', auth()->id())->where('product_id', $data->product_id)->exists(),
                     'variation' => $data->variation,
                     'price' => format_price(convert_price($data->price)),
                     'tax' => format_price(convert_price($data->tax)),

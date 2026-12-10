@@ -31,7 +31,9 @@ class ShopController extends Controller
 
     public function info($id)
     {
-        return new ShopDetailsCollection(Shop::where('slug', $id)->first());
+        $shop = Shop::withCount('followers')->where('slug', $id)->firstOrFail();
+        $shop->is_following = auth()->check() && $shop->followers()->where('user_id', auth()->id())->exists();
+        return new ShopDetailsCollection($shop);
     }
 
     public function shopOfUser($id)

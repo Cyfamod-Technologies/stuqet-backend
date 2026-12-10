@@ -9,7 +9,6 @@ class NotificationController extends Controller
 {
     public function allNotification()
     {
-        auth()->user()->unreadNotifications->markAsRead();
         $notifications = auth()->user()->notifications()->get();
         return new NotificationCollection($notifications);
     }
@@ -23,32 +22,18 @@ class NotificationController extends Controller
     }
 
     public function bulkDelete(Request $request){
-        if($request->notification_ids != null){
-            $idsString = substr($request->notification_ids, strpos($request->notification_ids, '[') + 1, strpos($request->notification_ids, ']') - strpos($request->notification_ids, '[') - 1);
-            $idsString = str_replace(' ', '', $idsString);
-            $idsArray = explode(',', $idsString);
-            $idsArray = array_map('trim', $idsArray);
-            // dd($idsArray);
-
-            foreach($idsArray as $notificationId){
-                DB::table('notifications')->where('id',$notificationId)->delete();
-            }
-            return $this->success(translate('Notification deleted successfully'));
+        $ids = $request->notification_ids;
+        if (is_string($ids)) {
+            $ids = json_decode($ids, true) ?? array_map(fn ($id) => trim(trim($id), "\"'"), explode(',', trim($ids, '[]')));
         }
-        return  $this->failed(translate('Something went wrong'));
+        $request->merge(['notification_ids' => $ids]);
+        $input = $request->validate(['notification_ids' => 'required|array|min:1|max:100', 'notification_ids.*' => 'required|string']);
+        auth()->user()->notifications()->whereIn('id', $input['notification_ids'])->delete();
+        return $this->success('Notifications deleted successfully');
     }
 
-    public function notificationMarkAsRead($notificationId) {
-        $notification = auth()->user()->unreadNotifications->where('id',$notificationId)->first();
-
-        // Notification mark as read
-        auth()->user()->unreadNotifications->where('id',$notificationId)->markAsRead();
-
-        return response()->json([
-            'result' => false,
-            'type' => $notification->type,
-            'data' => $notification->data
-        ]);
+    public function notificationMarkAsRead() {
+        auth()->user()->unreadNotifications()->update(['read_at' => now()]);
+        return $this->success('Notifications marked as read');
     }
-
 }

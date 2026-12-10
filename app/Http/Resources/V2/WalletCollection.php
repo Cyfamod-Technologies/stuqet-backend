@@ -12,7 +12,10 @@ class WalletCollection extends ResourceCollection
         return [
             'data' => $this->collection->map(function ($data) {
                 return [
-                    'amount' => single_price(($data->amount)),
+                    'id' => $data->id,
+                    'amount' => single_price(abs($data->amount)),
+                    'type' => $data->amount < 0 ? 'debit' : 'credit',
+                    'title' => $data->amount < 0 ? $data->payment_details : 'Wallet top-up ('.ucfirst($data->payment_method).')',
                     'payment_method' => ucwords(str_replace('_', ' ', $data->payment_method)),
                     'approval_string' => $data->offline_payment ? ($data->approval == 1 ? "Approved" : "Pending") : "N/A",
                     'date' => Carbon::createFromTimestamp(strtotime($data->created_at))->format('d-m-Y'),

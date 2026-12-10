@@ -12,6 +12,11 @@ class ShopDetailsCollection extends JsonResource
         return 
         [
             'id' => $this->id,
+            'slug' => $this->slug,
+            'review_count' => (int) $this->num_of_reviews,
+            'products_count' => $this->user->products()->count(),
+            'followers' => (int) ($this->followers_count ?? 0),
+            'is_following' => (bool) $this->is_following,
             'user_id' => intval($this->user_id) ,
             'name' => $this->name,
             'title' => $this->meta_title,
