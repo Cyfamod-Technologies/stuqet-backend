@@ -161,7 +161,7 @@ class ProductController extends Controller
             return $this->failed(translate('Unauthenticated User.'));
         }
 
-        $product = Product::where('id', $id)->with('stocks')->first();
+        $product = Product::where('user_id', $request->user()->id)->with('stocks')->findOrFail($id);
 
         if (auth()->user()->id != $product->user_id) {
             return $this->failed(translate('This product is not yours.'));
@@ -223,6 +223,8 @@ class ProductController extends Controller
 
     public function change_status(Request $request)
     {
+        abort_unless($request->user()?->user_type === 'seller', 403);
+        $request->validate(['id' => 'required|integer', 'status' => 'required|boolean']);
         if (addon_is_activated('seller_subscription')) {
             if (!seller_package_validity_check()) {
                 return $this->failed(translate('Please upgrade your package'));
@@ -245,6 +247,8 @@ class ProductController extends Controller
 
     public function change_featured_status(Request $request)
     {
+        abort_unless($request->user()?->user_type === 'seller', 403);
+        $request->validate(['id' => 'required|integer', 'featured_status' => 'required|boolean']);
         $product = Product::where('user_id', auth()->user()->id)
             ->where('id', $request->id)
             ->update([
@@ -320,6 +324,18 @@ class ProductController extends Controller
             Artisan::call('view:clear');
             Artisan::call('cache:clear');
         }
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        abort_unless($request->user()?->user_type === 'seller', 403);
+        $input = $request->validate(['ids' => 'required|array|min:1|max:100', 'ids.*' => 'required|integer|distinct']);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $input) {
+            $products = Product::where('user_id', $request->user()->id)->whereIn('id', $input['ids'])->lockForUpdate()->get();
+            abort_unless($products->count() === count($input['ids']), 404);
+            foreach ($products as $product) $this->destroy($product->id);
+            return response()->json(['result' => true, 'message' => 'Products deleted']);
+        });
     }
 
     public function product_reviews()

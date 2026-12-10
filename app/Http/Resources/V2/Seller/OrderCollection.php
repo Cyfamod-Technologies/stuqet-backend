@@ -17,6 +17,9 @@ class OrderCollection extends ResourceCollection
         return [
             'data' => $this->collection->map(function ($data) {
                 return [
+                    'customer' => data_get(json_decode($data->shipping_address ?? '{}', true), 'name', ''),
+                    'items' => $data->orderDetails->map(fn ($item) => $item->product?->name ?? 'Product unavailable')->implode(', '),
+                    'payment_type' => $data->payment_type,
                     'id'                => $data->id,
                     'order_code'        => $data->code,
                     'total'             => format_price($data->grand_total),

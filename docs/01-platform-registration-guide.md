@@ -33,6 +33,21 @@ Future agents must preserve these boundaries:
 - No mobile UI work, native registration wiring, release, or deployment is implied
   by backend endpoint work. Scope that work explicitly before editing the mobile app.
 
+## Reuse existing backend structures
+
+Before adding a table, column, lookup list or endpoint, inspect the existing backend
+and reuse its models, reference data and API contracts where they satisfy the task.
+Every web address form containing state/city inputs must show linked Country →
+State → City dropdowns sourced from the existing backend lookup endpoints. Changing
+a country clears state/city; changing a state clears city. Saved address edits restore
+the stored IDs. Do not hardcode a country in the live address save payload.
+
+Address records already use `country_id`, `state_id`, and `city_id` linked to the
+countries/states/cities tables. Display names come from these relationships; do not
+store duplicate country/state/city names on addresses or replace those catalogs with
+client hardcoding. Use the existing country and dependent state/city lookup endpoints,
+and validate that submitted location IDs belong to the selected hierarchy.
+
 ## One account, one school email identity
 
 School email identifies the person/account, not a shop. Canonical storage is:
@@ -324,3 +339,13 @@ checks and that product/food shops and listings remain isolated.
 Future API or policy changes must update this guide, their request/response tests, and
 the relevant client documentation together. Never claim a mobile feature exists solely
 because its backend endpoint is ready.
+
+### Bearer tokens and browser sessions
+
+An explicit Bearer token takes precedence over unrelated Laravel web-session
+cookies on API requests. `PreferApiBearerToken` runs before Sanctum's stateful
+middleware, scopes Bearer requests to token authentication, and restores guard
+configuration afterward. This prevents an admin signed in on the same local host
+from overriding the seller token sent by the dashboard. Invalid tokens must not
+fall back to browser sessions. Cookie-only API and legacy web authentication retain
+their existing behavior. Keep role and ban checks in place.

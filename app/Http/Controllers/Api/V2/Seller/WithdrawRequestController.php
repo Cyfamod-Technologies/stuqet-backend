@@ -16,6 +16,7 @@ class WithdrawRequestController extends Controller
      */
     public function index()
     {
+        abort_unless(auth()->user()?->user_type === 'seller' && !auth()->user()->banned, 403, 'Sign in with an active seller account to access this page.');
         $seller_withdraw_requests = SellerWithdrawRequest::where('user_id', auth()->user()->id)->latest()->paginate(10);
         return SellerWithdrawResource::collection($seller_withdraw_requests);
     }
@@ -29,24 +30,25 @@ class WithdrawRequestController extends Controller
      */
     public function store(Request $request)
     {
-
-        if (auth()->user()->shop->admin_to_pay > 5) {
-            if ($request->amount >= get_setting('minimum_seller_amount_withdraw') && $request->amount <= Auth::user()->shop->admin_to_pay) {
-                $seller_withdraw_request = new SellerWithdrawRequest;
-                $seller_withdraw_request->user_id = auth()->user()->id;
-                $seller_withdraw_request->amount = $request->amount;
-                $seller_withdraw_request->message = $request->message;
-                $seller_withdraw_request->status = '0';
-                $seller_withdraw_request->viewed = '0';
-
-                $seller_withdraw_request->save();
-
-                return $this->success(translate('Request has been sent successfully'));
-            } else {
-                return $this->failed(translate('Invalid amount'));
+        $user = $request->user();
+        abort_unless($user && $user->user_type === 'seller' && !$user->banned, 403, 'Sign in with an active seller account to access this page.');
+        $minimum = max(0, (float) get_setting('minimum_seller_amount_withdraw', 5000));
+        $input = $request->validate(['amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'min:'.$minimum], 'message' => 'nullable|string|max:240']);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($user, $input) {
+            $shop = \App\Models\Shop::where('user_id', $user->id)->lockForUpdate()->firstOrFail();
+            $reserved = SellerWithdrawRequest::where('user_id', $user->id)->where('status', 0)->sum('amount');
+            $available = max(0, round($shop->admin_to_pay - $reserved, 2));
+            if ($input['amount'] > $available) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'That amount exceeds your available balance after pending withdrawals.']);
             }
-        } else {
-            return $this->failed(translate('You do not have enough balance to send withdraw request'));
-        }
+            $withdrawal = new SellerWithdrawRequest;
+            $withdrawal->user_id = $user->id;
+            $withdrawal->amount = $input['amount'];
+            $withdrawal->message = $input['message'] ?? '';
+            $withdrawal->status = 0;
+            $withdrawal->viewed = 0;
+            $withdrawal->save();
+            return response()->json(['result' => true, 'message' => 'Withdrawal request submitted'], 201);
+        });
     }
 }

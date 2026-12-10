@@ -251,5 +251,5 @@ update Pricing Price Types • Fixed Price • Hourly Rate • Daily Rate • We
 
 ## Shared Stuqet and Stufood registration
 
-Read the [platform and registration guide](docs/platform-registration-guide.md) before
+Read the [platform and registration guide](docs/01-platform-registration-guide.md) before
 changing seller onboarding, student email ownership, or product/food boundaries.

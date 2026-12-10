@@ -24,6 +24,8 @@ class ProductCollection extends ResourceCollection
                 return [
                     'id' => $data->id,
                     'name' => $data->name,
+                    'approved' => (bool) $data->approved,
+                    'num_of_sale' => (int) $data->num_of_sale,
                     'listing_type' => $data->listing_type,
                     'food_meta' => $data->food_meta,
                     'food_availability' => app(\App\Support\FoodAvailability::class)->forProduct($data),
