@@ -28,6 +28,7 @@ class SellerSettingsTest extends TestCase
             $table->id(); $table->string('name'); $table->string('email')->nullable(); $table->string('phone')->nullable();
             $table->string('password'); $table->string('user_type'); $table->boolean('banned')->default(false); $table->timestamps();
         });
+        Schema::create('follow_sellers', function (Blueprint $table) { $table->bigInteger('user_id'); $table->bigInteger('shop_id'); });
         Schema::create('shops', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('user_id'); $table->decimal('admin_to_pay', 16, 2)->default(10000);
             foreach (['name', 'address', 'phone', 'meta_title', 'meta_description', 'logo', 'sliders', 'facebook', 'instagram', 'google', 'twitter', 'youtube', 'bank_name', 'bank_acc_name', 'bank_acc_no', 'bank_routing_no', 'top_banner_image', 'top_banner_link', 'slug'] as $field) $table->string($field)->nullable();
@@ -67,6 +68,13 @@ class SellerSettingsTest extends TestCase
         $request = Request::create('/', 'POST', $input);
         $request->setUserResolver(fn () => $this->seller);
         return $request;
+    }
+
+    public function test_private_shop_settings_return_saved_follower_count(): void
+    {
+        DB::table('follow_sellers')->insert(['user_id' => 999, 'shop_id' => 1]);
+        $response = (new ShopController)->info()->toResponse($this->request())->getData(true);
+        $this->assertSame(1, $response['data']['followers']);
     }
 
     public function test_partial_shop_saves_preserve_other_cards_and_cannot_change_the_balance(): void

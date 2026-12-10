@@ -16,6 +16,8 @@ class ShopCollection extends ResourceCollection
                     'name' => $data->name,
                     'logo' => uploaded_asset($data->logo),
                     'rating' => $data->rating,
+                    'followers' => (int) ($data->followers_count ?? 0),
+                    'is_following' => (bool) $data->is_following,
                 ];
             })
         ];

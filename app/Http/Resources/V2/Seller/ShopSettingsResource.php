@@ -12,6 +12,7 @@ class ShopSettingsResource extends ShopDetailsCollection
     {
         $pending = (float) SellerWithdrawRequest::where('user_id', $this->user_id)->where('status', 0)->sum('amount');
         return array_merge(parent::toArray($request), [
+            'followers' => $this->followers()->count(),
             'shipping_cost' => (float) $this->shipping_cost,
             'banner' => $this->top_banner_image ? uploaded_asset(explode(',', $this->top_banner_image)[0]) : null,
             'banner_link' => $this->top_banner_link ?? '',

@@ -32,29 +32,25 @@ class FollowSellerController extends Controller
      */
     public function store($shop_id)
     {
-        \App\Models\Shop::findOrFail($shop_id);
-        if (auth()->user()->user_type == 'customer') {
-            $followed_seller = FollowSeller::where('user_id', auth()->user()->id)->where('shop_id', $shop_id)->first();
-            if ($followed_seller == null) {
-                FollowSeller::insert([
-                    'user_id' => auth()->user()->id,
-                    'shop_id' => $shop_id
-                ]);
+        $shop = \App\Models\Shop::findOrFail($shop_id);
+        abort_unless(auth()->user()->user_type === 'customer' && !auth()->user()->banned, 403, 'Sign in as an active customer to follow a seller.');
+        \Illuminate\Support\Facades\DB::transaction(function () use ($shop_id) {
+            \App\Models\User::whereKey(auth()->id())->lockForUpdate()->firstOrFail();
+            if (!FollowSeller::where('user_id', auth()->id())->where('shop_id', $shop_id)->exists()) {
+                FollowSeller::insert(['user_id' => auth()->id(), 'shop_id' => $shop_id]);
             }
-            return $this->success(translate('Seller follow is successfull'));
-        }
-
-        return $this->failed(translate('You need to login as a customer to follow this seller'));
+        });
+        return response()->json(['result' => true, 'message' => 'Seller followed successfully', 'is_following' => true, 'followers' => $shop->followers()->count()]);
     }
 
     public function remove($shop_id)
     {
-        $followed_seller = FollowSeller::where('user_id', auth()->user()->id)->where('shop_id', $shop_id)->first();
-        if ($followed_seller != null) {
-            FollowSeller::where('user_id', auth()->user()->id)->where('shop_id', $shop_id)->delete();
-
-            return $this->success(translate('Seller unfollow is successfull'));
-        }
+        $shop = \App\Models\Shop::findOrFail($shop_id);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($shop_id) {
+            \App\Models\User::whereKey(auth()->id())->lockForUpdate()->firstOrFail();
+            FollowSeller::where('user_id', auth()->id())->where('shop_id', $shop_id)->delete();
+        });
+        return response()->json(['result' => true, 'message' => 'Seller unfollowed successfully', 'is_following' => false, 'followers' => $shop->followers()->count()]);
     }
 
     public function checkFollow($shop_id)

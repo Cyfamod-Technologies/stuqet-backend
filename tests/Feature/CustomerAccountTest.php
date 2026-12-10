@@ -38,9 +38,9 @@ class CustomerAccountTest extends TestCase
         Schema::create('product_taxes', function (Blueprint $table) { $table->id(); $table->integer('product_id'); });
         Schema::create('reviews', function (Blueprint $table) { $table->id(); $table->integer('product_id'); $table->integer('user_id'); $table->integer('rating'); $table->text('comment'); $table->text('photos')->nullable(); $table->integer('viewed')->default(0); $table->integer('status')->default(1); $table->timestamps(); });
         Schema::create('orders', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('seller_id')->default(999); $table->string('code'); $table->string('shipping_address')->nullable(); $table->string('shipping_type')->default('home_delivery'); $table->string('payment_type')->default('paystack'); $table->string('payment_status')->default('unpaid'); $table->string('delivery_status')->default('pending'); $table->decimal('grand_total', 12, 2)->default(2000); $table->decimal('coupon_discount', 12, 2)->default(0); $table->integer('date')->default(1796990400); $table->string('delivered_date')->nullable(); $table->string('payment_details')->nullable(); $table->integer('commission_calculated')->default(0); $table->integer('notified')->default(1); $table->timestamps(); });
-        Schema::create('order_details', function (Blueprint $table) { $table->id(); $table->integer('order_id'); $table->integer('product_id')->nullable(); $table->integer('quantity')->default(2); $table->decimal('price', 12, 2)->default(2000); $table->decimal('tax', 12, 2)->default(0); $table->decimal('shipping_cost', 12, 2)->default(0); $table->string('variation')->default(''); $table->string('payment_status')->default('unpaid'); $table->string('delivery_status')->default('pending'); $table->timestamps(); });
+        Schema::create('order_details', function (Blueprint $table) { $table->id(); $table->integer('seller_id')->nullable(); $table->integer('order_id'); $table->integer('product_id')->nullable(); $table->integer('quantity')->default(2); $table->decimal('price', 12, 2)->default(2000); $table->decimal('tax', 12, 2)->default(0); $table->decimal('shipping_cost', 12, 2)->default(0); $table->string('variation')->default(''); $table->string('payment_status')->default('unpaid'); $table->string('delivery_status')->default('pending'); $table->timestamps(); });
         foreach (['carts', 'wishlists'] as $name) Schema::create($name, function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('product_id')->nullable(); $table->timestamps(); });
-        Schema::create('follow_sellers', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('shop_id'); $table->timestamps(); });
+        Schema::create('follow_sellers', function (Blueprint $table) { $table->integer('user_id'); $table->integer('shop_id'); });
         Schema::create('wallets', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->decimal('amount', 12, 2); $table->string('payment_method'); $table->text('payment_details')->nullable(); $table->integer('offline_payment')->default(0); $table->integer('approval')->default(1); $table->timestamps(); });
         Schema::create('notifications', function (Blueprint $table) { $table->uuid('id')->primary(); $table->string('type'); $table->morphs('notifiable'); $table->text('data'); $table->integer('notification_type_id')->nullable(); $table->timestamp('read_at')->nullable(); $table->timestamps(); });
         Schema::create('notification_types', function (Blueprint $table) { $table->id(); $table->string('type'); $table->text('default_text'); $table->integer('image')->nullable(); });
@@ -88,13 +88,17 @@ class CustomerAccountTest extends TestCase
         $this->getJson('/api/v2/wishlists-add-product/notebook')->assertOk();
         $this->getJson('/api/v2/wishlists')->assertOk()->assertJsonPath('data.0.product.id', $product)->assertJsonPath('data.0.product.in_stock', true);
         DB::table('shops')->insert(['user_id' => $this->customer->id, 'name' => 'Campus shop', 'slug' => 'campus-shop']);
-        $this->getJson('/api/v2/followed-seller/store/1')->assertJsonPath('result', true);
+        $this->getJson('/api/v2/followed-seller/store/1')->assertJsonPath('result', true)->assertJsonPath('followers', 1);
+        $this->getJson('/api/v2/followed-seller/store/1')->assertJsonPath('followers', 1);
+        $this->assertSame(1, DB::table('follow_sellers')->count());
+        $this->getJson('/api/v2/shops/details/campus-shop')->assertOk()->assertJsonPath('data.followers', 1)->assertJsonPath('data.is_following', true);
         $this->getJson('/api/v2/followed-seller')->assertOk()->assertJsonPath('data.0.shop_name', 'Campus shop')->assertJsonPath('data.0.followers', 1);
         DB::table('users')->where('id', $this->customer->id)->update(['user_type' => 'admin']);
         DB::table('coupons')->insert(['user_id' => $this->customer->id, 'code' => 'CAMPUS10', 'type' => 'cart_base', 'details' => '{"min_buy":1000,"max_discount":500}', 'start_date' => now()->subDay()->timestamp, 'end_date' => now()->addDay()->timestamp, 'discount' => 10, 'discount_type' => 'percent']);
         $this->getJson('/api/v2/coupon-list')->assertOk()->assertJsonPath('data.0.code', 'CAMPUS10');
         $this->getJson('/api/v2/wishlists-remove-product/notebook')->assertOk();
-        $this->getJson('/api/v2/followed-seller/remove/1')->assertJsonPath('result', true);
+        $this->getJson('/api/v2/followed-seller/remove/1')->assertJsonPath('result', true)->assertJsonPath('followers', 0);
+        $this->getJson('/api/v2/followed-seller')->assertJsonCount(0, 'data');
     }
 
     public function test_addresses_validate_locations_and_reject_other_customers_changes(): void

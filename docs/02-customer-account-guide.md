@@ -30,7 +30,10 @@ refund eligibility follows the existing add-on and refund window.
 
 Followed sellers returns `shop_id`, `shop_slug`, `shop_name`, `shop_logo`,
 `shop_rating`, and `shop_num_of_reviews`, with counts/verification metadata.
-Do not map it as the ordinary shop directory response. Followed sellers and coupons
+Do not map it as the ordinary shop directory response. Follow/unfollow invalidates
+all customer shop queries. Shop detail and followed-seller queries refresh on
+mount/focus. The seller private shop response includes its saved follower count,
+shown on the seller dashboard and refreshed on focus and every fifteen seconds. Followed sellers and coupons
 are fetched through all paginator pages. Coupons are currently the active public
 coupon catalog, not a new personal coupon entitlement system.
 
