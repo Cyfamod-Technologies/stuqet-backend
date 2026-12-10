@@ -9569,7 +9569,8 @@
                                 "properties": {
                                     "aiz_file": {
                                         "type": "string",
-                                        "format": "binary"
+                                        "format": "binary",
+                                        "description": " Validation declaration (may be conditional): aiz_file = required|file|max:10240."
                                     },
                                     "gif": {
                                         "description": " Validation declaration (may be conditional): gif = image."

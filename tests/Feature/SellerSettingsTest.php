@@ -33,7 +33,7 @@ class SellerSettingsTest extends TestCase
             foreach (['name', 'address', 'phone', 'meta_title', 'meta_description', 'logo', 'sliders', 'facebook', 'instagram', 'google', 'twitter', 'youtube', 'bank_name', 'bank_acc_name', 'bank_acc_no', 'bank_routing_no', 'top_banner_image', 'top_banner_link', 'slug'] as $field) $table->string($field)->nullable();
             $table->decimal('shipping_cost', 10, 2)->default(500); $table->integer('cash_on_delivery_status')->default(0); $table->integer('bank_payment_status')->default(0); $table->timestamps();
         });
-        Schema::create('uploads', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->string('type'); $table->string('file_name')->nullable(); $table->string('external_link')->nullable(); $table->softDeletes(); });
+        Schema::create('uploads', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->string('type'); $table->string('file_name')->nullable(); $table->string('file_original_name')->nullable(); $table->string('extension')->nullable(); $table->integer('file_size')->nullable(); $table->timestamps(); $table->string('external_link')->nullable(); $table->softDeletes(); });
         Schema::create('addresses', function (Blueprint $table) {
             $table->id(); $table->integer('user_id'); $table->string('address'); $table->integer('country_id')->nullable(); $table->integer('area_id')->nullable(); $table->string('phone'); $table->integer('set_default')->default(0); $table->integer('city_id')->nullable(); $table->integer('state_id')->nullable(); $table->timestamps();
         });
@@ -199,6 +199,40 @@ class SellerSettingsTest extends TestCase
         $this->seller->withAccessToken($current->accessToken);
         (new SettingsController)->updateProfile($this->request(['current_password' => 'Original123!', 'new_password' => 'Changed123!', 'confirm_password' => 'Changed123!']));
         $this->assertSame([$current->accessToken->id], DB::table('personal_access_tokens')->pluck('id')->all());
+    }
+
+    public function test_populated_product_lists_pass_models_to_food_availability(): void
+    {
+        $items = [];
+        foreach (['product', 'food'] as $index => $type) {
+            $product = new \App\Models\Product;
+            $product->id = 30 + $index; $product->name = 'Example'; $product->listing_type = $type;
+            $product->published = 1; $product->approved = 1; $product->unit_price = 2500;
+            $product->food_meta = ['manual_override' => 'auto', 'availability_mode' => 'always'];
+            $product->setRelation('stocks', collect([new \App\Models\ProductStock(['qty' => 7])]));
+            $product->setRelation('main_category', null);
+            $items[] = $product;
+        }
+        $response = (new \App\Http\Resources\V2\Seller\ProductCollection(collect($items)))->toResponse($this->request())->getData(true);
+        $this->assertCount(2, $response['data']);
+        $this->assertNull($response['data'][0]['food_availability']);
+        $this->assertTrue($response['data'][1]['food_availability']['is_available']);
+        $this->assertSame(7, $response['data'][0]['current_stock']);
+    }
+
+    public function test_multipart_image_upload_returns_a_persisted_owned_image(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('product.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII='));
+        $request = Request::create('/api/v2/seller/file/upload', 'POST', [], [], ['aiz_file' => $file]);
+        $request->setUserResolver(fn () => $this->seller);
+        $response = (new \App\Http\Controllers\Api\V2\Seller\SellerFileUploadController)->upload($request)->getData(true);
+        $this->assertTrue($response['result']);
+        $this->assertNotEmpty($response['id']);
+        $this->assertNotEmpty($response['url']);
+        $upload = \App\Models\Upload::findOrFail($response['id']);
+        $this->assertEquals($this->seller->id, $upload->user_id);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($upload->file_name);
     }
 
     public function test_customer_cannot_use_vendor_settings(): void
