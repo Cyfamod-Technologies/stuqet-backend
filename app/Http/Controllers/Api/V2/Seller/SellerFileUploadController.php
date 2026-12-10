@@ -168,7 +168,10 @@ class SellerFileUploadController extends Controller
                     $upload->file_size = $size;
                     $upload->save();
                 }
-                return $this->success(translate('File has been inserted successfully'));
+                if (!isset($upload->id)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['aiz_file' => 'Unsupported file type.']);
+                }
+                return response()->json(['result' => true, 'id' => $upload->id, 'url' => uploaded_asset($upload->id), 'message' => translate('File has been inserted successfully')]);
             }else{
                 return $this->failed(translate("Upload file is missing"));
             }

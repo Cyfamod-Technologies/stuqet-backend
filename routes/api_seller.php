@@ -34,9 +34,26 @@ Route::group(['prefix' => 'v2/seller', 'middleware' => ['app_language']], functi
             Route::get('dashboard/dashboard-counters', 'app_dashboard_counters');
             Route::get('shop/info', 'info');
             Route::get('package/info', 'pacakge');
-            Route::post('shop-update', 'update');
+            // Settings updates use validated partial writes below.
             Route::get('shop-verify-form', 'getVerifyForm');
             Route::post('shop-verify-info-store', 'store_verify_info');
+        });
+
+        Route::controller(SettingsController::class)->group(function () {
+            Route::post('shop-update', 'updateShop');
+            Route::post('shop/banner-update', 'updateBanner');
+            Route::post('profile/update', 'updateProfile');
+            Route::get('addresses', 'addresses');
+            Route::post('addresses', 'saveAddress');
+            Route::post('addresses/destroy/{id}', 'deleteAddress');
+            Route::post('addresses/set_default/{id}', 'defaultAddress');
+        });
+
+        Route::controller(SupportTicketController::class)->group(function () {
+            Route::get('support/tickets', 'index');
+            Route::post('support/tickets', 'store');
+            Route::get('support/tickets/{id}', 'show');
+            Route::post('support/tickets/{id}/reply', 'reply');
         });
 
         //Refund Section
@@ -60,6 +77,7 @@ Route::group(['prefix' => 'v2/seller', 'middleware' => ['app_language']], functi
             Route::get('products/attributes', 'getAttributes');
             Route::get('products/colors', 'getColors');
             Route::post('products/add', 'store');
+            Route::post('products/bulk-delete', 'bulkDestroy');
             Route::get('products/edit/{id}', 'edit');
             Route::post('products/update/{product}', 'update');
             Route::post('product/change-featured', 'change_featured_status');

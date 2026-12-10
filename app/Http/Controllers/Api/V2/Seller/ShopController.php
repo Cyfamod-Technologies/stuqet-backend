@@ -159,8 +159,9 @@ class ShopController extends Controller
 
     public function info()
     {
+        abort_unless(auth()->user()?->user_type === 'seller' && !auth()->user()->banned, 403, 'Sign in with an active seller account to access this page.');
         // dd(auth()->user()->shop);
-        return new ShopDetailsCollection(auth()->user()->shop);
+        return new \App\Http\Resources\V2\Seller\ShopSettingsResource(Shop::where('user_id', auth()->id())->firstOrFail());
     }
 
     public function pacakge()
@@ -178,6 +179,7 @@ class ShopController extends Controller
 
     public function profile()
     {
+        abort_unless(auth()->user()?->user_type === 'seller' && !auth()->user()->banned, 403, 'Sign in with an active seller account to access this page.');
         $user = auth()->user();
 
 
@@ -196,13 +198,15 @@ class ShopController extends Controller
 
     public function payment_histories()
     {
-        $payments = Payment::where('seller_id', auth()->user()->id)->paginate(10);
+        abort_unless(auth()->user()?->user_type === 'seller' && !auth()->user()->banned, 403, 'Sign in with an active seller account to access this page.');
+        $payments = Payment::where('seller_id', auth()->user()->id)->orderByDesc('created_at')->orderByDesc('id')->paginate(10);
         return SellerPaymentResource::collection($payments);
     }
 
     public function collection_histories()
     {
-        $commission_history = CommissionHistory::where('seller_id', auth()->user()->id)->orderBy('created_at', 'desc')->paginate(10);
+        abort_unless(auth()->user()?->user_type === 'seller' && !auth()->user()->banned, 403, 'Sign in with an active seller account to access this page.');
+        $commission_history = CommissionHistory::with('order')->where('seller_id', auth()->user()->id)->orderBy('created_at', 'desc')->orderByDesc('id')->paginate(10);
         return CommissionHistoryResource::collection($commission_history);
     }
 

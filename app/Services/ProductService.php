@@ -195,7 +195,7 @@ class ProductService
 
         // Debug: Check which fields might be arrays
         foreach ($data as $key => $value) {
-            if (in_array($key, ['food_meta', 'service_meta'], true)) {
+            if (in_array($key, ['food_meta', 'service_meta', 'video_link'], true)) {
                 continue;
             }
             if (is_array($value)) {

@@ -22,6 +22,7 @@ class CommissionHistoryResource extends JsonResource
             'id' => $this->id,
             'order_code' => $order_code,
             'admin_commission' => $this->admin_commission,
+            'admin_commission_formatted' => format_price($this->admin_commission),
             'seller_earning' => format_price($this->seller_earning),
             'created_at' => date('d-m-Y', strtotime($this->created_at)),
         ];

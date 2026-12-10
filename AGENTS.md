@@ -1,6 +1,6 @@
 # Backend agent guidance
 
-Read [Stuqet/Stufood registration guide](docs/platform-registration-guide.md) before
+Read [Stuqet/Stufood registration guide](docs/01-platform-registration-guide.md) before
 editing registration, authentication, student email identity, or product/food scope.
 It documents the shared endpoint contract, authoritative storage, verification state
 machine, migration requirements, and mandatory platform distinctions.

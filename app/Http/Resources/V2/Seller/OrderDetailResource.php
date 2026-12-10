@@ -18,6 +18,9 @@ class OrderDetailResource extends JsonResource
          
         $shipping_address = json_decode($this->shipping_address);
         return [
+            'id' => $this->id,
+            'note' => $this->additional_info ?? '',
+            'tracking_code' => $this->tracking_code ?? '',
             'order_code'        => $this->code,
             'total'             => format_price($this->grand_total),
             'order_date'        => date('d-m-Y', strtotime($this->created_at)),

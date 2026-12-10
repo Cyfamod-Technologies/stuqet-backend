@@ -22,6 +22,8 @@ class SellerWithdrawResource extends JsonResource
             'id' => $this->id,
             'amount' => format_price($this->amount),
             'status' =>  $status,
+            'status_code' => (int) $this->status,
+            'message' => $this->message ?? '',
             'created_at' => date('d-m-Y', strtotime($this->created_at)),
         ];
     }

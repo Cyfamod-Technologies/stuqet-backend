@@ -8165,6 +8165,181 @@
                 }
             }
         },
+        "/api/v2/seller/addresses": {
+            "get": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Addresses",
+                "operationId": "get_api_v2_seller_addresses_128eb523",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Save Address",
+                "operationId": "post_api_v2_seller_addresses_86120f00",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "address": {
+                                        "description": " Validation declaration (may be conditional): address = required|string|max:255.",
+                                        "type": "string"
+                                    },
+                                    "country_id": {
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                    },
+                                    "id": {
+                                        "description": " Validation declaration (may be conditional): id = nullable|integer.",
+                                        "type": "integer"
+                                    },
+                                    "phone": {
+                                        "description": " Validation declaration (may be conditional): phone = required|string|max:20.",
+                                        "type": "string"
+                                    },
+                                    "state_id": {
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                    }
+                                },
+                                "additionalProperties": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/addresses/destroy/{id}": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Delete Address",
+                "operationId": "post_api_v2_seller_addresses_destroy_id_cca359d9",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "description": "Resource identifier; use the identifier expected by this endpoint.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/addresses/set_default/{id}": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Default Address",
+                "operationId": "post_api_v2_seller_addresses_set_default_id_f4e188d0",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "description": "Resource identifier; use the identifier expected by this endpoint.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
         "/api/v2/seller/commission-list": {
             "get": {
                 "tags": [
@@ -9451,7 +9626,15 @@
                         "in": "query",
                         "required": false,
                         "schema": {
-                            "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                            "description": " Validation declaration (may be conditional): delivery_status = nullable|in:pending,confirmed,ready_to_deliver,picked_up,on_the_way,delivered,cancelled."
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): from = nullable|date_format:Y-m-d."
                         }
                     },
                     {
@@ -9459,7 +9642,24 @@
                         "in": "query",
                         "required": false,
                         "schema": {
-                            "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                            "description": " Validation declaration (may be conditional): payment_status = nullable|in:paid,unpaid."
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): search = nullable|string|max:255.",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): to = nullable|date_format:Y-m-d."
                         }
                     },
                     {
@@ -9738,10 +9938,12 @@
                                 "type": "object",
                                 "properties": {
                                     "featured_status": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): featured_status = required|boolean.",
+                                        "type": "boolean"
                                     },
                                     "id": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): id = required|integer.",
+                                        "type": "integer"
                                     }
                                 },
                                 "additionalProperties": true
@@ -9789,10 +9991,12 @@
                                 "type": "object",
                                 "properties": {
                                     "id": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): id = required|integer.",
+                                        "type": "integer"
                                     },
                                     "status": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): status = required|boolean.",
+                                        "type": "boolean"
                                     }
                                 },
                                 "additionalProperties": true
@@ -10252,6 +10456,56 @@
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/products/bulk-delete": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Bulk Destroy",
+                "operationId": "post_api_v2_seller_products_bulk_delete_6f9fe89e",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "ids": {
+                                        "description": " Validation declaration (may be conditional): ids = required|array|min:1|max:100.",
+                                        "type": "array",
+                                        "items": {}
+                                    }
+                                },
+                                "additionalProperties": true
+                            }
+                        }
                     }
                 }
             }
@@ -11261,6 +11515,63 @@
                 }
             }
         },
+        "/api/v2/seller/profile/update": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Update Profile",
+                "operationId": "post_api_v2_seller_profile_update_9a2d3fbc",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "description": " Validation declaration (may be conditional): name = sometimes|required|string|max:255.",
+                                        "type": "string"
+                                    },
+                                    "new_password": {
+                                        "description": " Validation declaration (may be conditional): new_password = sometimes|required|string|min:8|same:confirm_password.",
+                                        "type": "string"
+                                    },
+                                    "phone": {
+                                        "description": " Validation declaration (may be conditional): phone = sometimes|required|string|max:20.",
+                                        "type": "string"
+                                    }
+                                },
+                                "additionalProperties": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v2/seller/refunds": {
             "get": {
                 "tags": [
@@ -11649,7 +11960,7 @@
                 "tags": [
                     "Seller"
                 ],
-                "summary": "Update",
+                "summary": "Update Shop",
                 "operationId": "post_api_v2_seller_shop_update_3ff08335",
                 "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
                 "security": [
@@ -11682,67 +11993,79 @@
                                 "type": "object",
                                 "properties": {
                                     "address": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): address = sometimes|required|string|max:500.",
+                                        "type": "string"
                                     },
                                     "bank_acc_name": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): bank_acc_name = sometimes|nullable|string|max:200.",
+                                        "type": "string"
                                     },
                                     "bank_acc_no": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): bank_acc_no = sometimes|nullable|string|max:50.",
+                                        "type": "string"
                                     },
                                     "bank_name": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): bank_name = sometimes|nullable|string|max:255.",
+                                        "type": "string"
                                     },
                                     "bank_payment_status": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): bank_payment_status = sometimes|boolean.",
+                                        "type": "boolean"
                                     },
                                     "bank_routing_no": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): bank_routing_no = sometimes|nullable|integer|min:0.",
+                                        "type": "integer"
                                     },
                                     "cash_on_delivery_status": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): cash_on_delivery_status = sometimes|boolean.",
+                                        "type": "boolean"
                                     },
                                     "delivery_pickup_latitude": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): delivery_pickup_latitude = sometimes|nullable|numeric|between:-90,90.",
+                                        "type": "number"
                                     },
                                     "delivery_pickup_longitude": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): delivery_pickup_longitude = sometimes|nullable|numeric|between:-180,180.",
+                                        "type": "number"
                                     },
                                     "facebook": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): facebook = sometimes|nullable|url|max:255."
                                     },
                                     "google": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): google = sometimes|nullable|url|max:255."
                                     },
                                     "instagram": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): instagram = sometimes|nullable|url|max:255."
                                     },
                                     "logo": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): logo = sometimes|nullable|integer.",
+                                        "type": "integer"
                                     },
                                     "meta_description": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): meta_description = sometimes|nullable|string|max:5000.",
+                                        "type": "string"
                                     },
                                     "meta_title": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): meta_title = sometimes|nullable|string|max:255.",
+                                        "type": "string"
                                     },
                                     "name": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): name = sometimes|required|string|max:200.",
+                                        "type": "string"
                                     },
                                     "phone": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): phone = sometimes|nullable|string|max:20.",
+                                        "type": "string"
                                     },
                                     "shipping_cost": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
-                                    },
-                                    "sliders": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): shipping_cost = sometimes|numeric|min:0.",
+                                        "type": "number"
                                     },
                                     "twitter": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): twitter = sometimes|nullable|url|max:255."
                                     },
                                     "youtube": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): youtube = sometimes|nullable|url|max:255."
                                     }
                                 },
                                 "additionalProperties": true
@@ -11823,6 +12146,58 @@
                                 "properties": {
                                     "element_": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                    }
+                                },
+                                "additionalProperties": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/shop/banner-update": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Update Banner",
+                "operationId": "post_api_v2_seller_shop_banner_update_86ad4a2e",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "top_banner_image": {
+                                        "description": " Validation declaration (may be conditional): top_banner_image = sometimes|nullable|integer.",
+                                        "type": "integer"
+                                    },
+                                    "top_banner_link": {
+                                        "description": " Validation declaration (may be conditional): top_banner_link = sometimes|nullable|url|max:2000."
                                     }
                                 },
                                 "additionalProperties": true
@@ -11942,6 +12317,188 @@
                                     },
                                     "student_status": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                    }
+                                },
+                                "additionalProperties": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/support/tickets": {
+            "get": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Index",
+                "operationId": "get_api_v2_seller_support_tickets_619bea45",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Store",
+                "operationId": "post_api_v2_seller_support_tickets_1571a9a2",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "details": {
+                                        "description": " Validation declaration (may be conditional): details = required|string|min:10|max:2000.",
+                                        "type": "string"
+                                    },
+                                    "subject": {
+                                        "description": " Validation declaration (may be conditional): subject = required|string|min:3|max:120.",
+                                        "type": "string"
+                                    }
+                                },
+                                "additionalProperties": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/support/tickets/{id}": {
+            "get": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Show",
+                "operationId": "get_api_v2_seller_support_tickets_id_24f63e09",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "description": "Resource identifier; use the identifier expected by this endpoint.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/support/tickets/{id}/reply": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Reply",
+                "operationId": "post_api_v2_seller_support_tickets_id_reply_a201f698",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "description": "Resource identifier; use the identifier expected by this endpoint.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reply": {
+                                        "description": " Validation declaration (may be conditional): reply = required|string|min:2|max:2000.",
+                                        "type": "string"
                                     }
                                 },
                                 "additionalProperties": true
@@ -12266,11 +12823,9 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "amount": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
-                                    },
                                     "message": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": " Validation declaration (may be conditional): message = nullable|string|max:240.",
+                                        "type": "string"
                                     }
                                 },
                                 "additionalProperties": true
