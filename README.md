@@ -11,6 +11,17 @@ per-file upload limit and a 12 MB request limit. These settings apply only to
 this project's server. Restart an existing Artisan server to apply them.
 The seller upload endpoint validates files up to 10 MB.
 
+## CORS for the web apps
+
+`config/cors.php` allows API requests from the customer, school and vendor origins:
+`https://stuqet-customer.pages.dev`, `https://stuqet-school.pages.dev` and
+`https://stuqet-dashboard.pages.dev`. Laravel's global `HandleCors` middleware
+answers preflight requests before authentication/System-Key checks and adds CORS
+headers to API responses. Bearer authentication and System-Key remain required;
+cross-origin session cookies are not enabled. Local development uses the Vite API
+proxy. After deploying CORS changes, run `php artisan config:clear` (or rebuild
+the deployment's configuration cache). Do not add duplicate CORS headers in Nginx.
+
 ## HTTPS behind Dokploy
 
 Set `APP_URL=https://api.stuqet.com` and `FORCE_HTTPS=On` in the deployed
