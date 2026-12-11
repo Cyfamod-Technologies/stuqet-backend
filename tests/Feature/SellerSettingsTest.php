@@ -49,7 +49,7 @@ class SellerSettingsTest extends TestCase
         Schema::create('payments', function (Blueprint $table) { $table->id(); $table->integer('seller_id'); $table->decimal('amount', 16, 2); $table->string('payment_method'); $table->string('txn_code')->nullable(); $table->timestamps(); });
         Schema::create('commission_histories', function (Blueprint $table) { $table->id(); $table->integer('seller_id'); $table->integer('order_id')->nullable(); $table->decimal('admin_commission', 16, 2); $table->decimal('seller_earning', 16, 2); $table->timestamps(); });
         Schema::create('orders', function (Blueprint $table) { $table->id(); $table->integer('seller_id')->nullable(); $table->string('code'); $table->string('delivery_status')->nullable(); });
-        Schema::create('products', function (Blueprint $table) { $table->id(); $table->integer('user_id'); });
+        Schema::create('products', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('digital')->default(0); $table->integer('auction_product')->default(0); $table->integer('wholesale_product')->default(0); });
         Schema::create('order_details', function (Blueprint $table) { $table->id(); $table->integer('seller_id'); $table->string('payment_status'); $table->decimal('price', 16, 2); });
         foreach (['translations', 'app_translations'] as $name) Schema::create($name, function (Blueprint $table) { $table->id(); $table->string('lang'); $table->string('lang_key'); $table->text('lang_value'); $table->timestamps(); });
         Cache::put('business_settings', collect([
@@ -68,6 +68,17 @@ class SellerSettingsTest extends TestCase
         $request = Request::create('/', 'POST', $input);
         $request->setUserResolver(fn () => $this->seller);
         return $request;
+    }
+
+    public function test_dashboard_counters_use_owned_counts_without_loading_product_rows(): void
+    {
+        DB::table('products')->insert([['user_id' => $this->seller->id], ['user_id' => 999]]);
+        DB::table('follow_sellers')->insert(['user_id' => 999, 'shop_id' => 1]);
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) { $queries[] = $query->sql; });
+        $data = (new ShopController)->app_dashboard_counters()->getData(true);
+        $this->assertSame(['products_count' => 1, 'followers' => 1], $data);
+        $this->assertCount(0, array_filter($queries, fn ($sql) => str_contains($sql, 'product_stocks') || str_contains($sql, 'product_translations')));
     }
 
     public function test_private_shop_settings_return_saved_follower_count(): void
