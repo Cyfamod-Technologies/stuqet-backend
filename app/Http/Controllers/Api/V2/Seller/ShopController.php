@@ -103,6 +103,17 @@ class ShopController extends Controller
     }
 
 
+    public function app_dashboard_counters()
+    {
+        $user = auth()->user();
+        abort_unless($user?->user_type === 'seller' && !$user->banned, 403);
+        $shop = Shop::where('user_id', $user->id)->firstOrFail();
+        return response()->json([
+            'products_count' => Product::where('user_id', $user->id)->where('digital', 0)->where('auction_product', 0)->where('wholesale_product', 0)->count(),
+            'followers' => $shop->followers()->count(),
+        ]);
+    }
+
     public function sales_stat()
     {
         $data = Order::where('created_at', '>=', Carbon::now()->subDays(7))

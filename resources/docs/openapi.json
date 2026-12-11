@@ -9095,6 +9095,38 @@
                 }
             }
         },
+        "/api/v2/seller/dashboard/dashboard-counters": {
+            "get": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "App Dashboard Counters",
+                "operationId": "get_api_v2_seller_dashboard_dashboard_counters_241365a4",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
         "/api/v2/seller/dashboard/sales-stat": {
             "get": {
                 "tags": [
@@ -14955,13 +14987,6 @@
         },
         {
             "path": "/api/v2/products/sub-sub-category/{id}",
-            "methods": [
-                "GET"
-            ],
-            "reason": "Controller or action is missing."
-        },
-        {
-            "path": "/api/v2/seller/dashboard/dashboard-counters",
             "methods": [
                 "GET"
             ],
