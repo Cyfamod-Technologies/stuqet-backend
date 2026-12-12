@@ -1,0 +1,218 @@
+# Mobile API handoff: Stufood vendor backend
+
+Updated 2026-12-12. This document describes backend availability, not mobile UI
+implementation. No mobile source files were changed. The full route inventory and
+request schemas are generated in `resources/docs/openapi.json`; regenerate with
+`php artisan docs:generate` and check with `php artisan docs:generate --check`.
+
+## Shared identity and access
+
+Use `/api/v2`, `Accept: application/json`, the configured `System-Key`, and a
+Bearer token on authenticated routes. All authenticated `/seller/*` routes require
+an active, unbanned seller (403 for a customer or banned seller, 401 for a guest).
+Public registration and verification routes retain their existing contracts.
+See [the authoritative registration guide](01-platform-registration-guide.md).
+
+Seller login and `GET seller/shop/info` expose `business_category`,
+`student_status`, and `school_id`. Food create/update must use a food shop;
+`listing_type` cannot bypass its category. Existing-account platform verification is available as described below. Completing
+destination-shop onboarding, multi-shop selection and full activation remain separate
+work. Do not overwrite a product shop or create a duplicate account to enter Stufood.
+
+Phone storage uses digits with the supplied country code, without spaces or `+`.
+This does not infer a country or translate local numbers into international ones.
+Apply `2026_12_12_000002_normalize_seller_phone_numbers.php` before relying on
+normalized login; it stops on duplicate seller identities. Back up first, pause
+seller registration/profile writes during migration, and resolve duplicates
+manually. Rollback cannot reconstruct old formatting.
+
+Password recovery accepts email only for customer, seller and delivery_boy.
+Request/resend include `user_type`, `email_or_phone`, and `send_code_by=email` /
+`verify_by=email`. Confirm also includes six-digit `verification_code`, `password`
+and `password_confirmation` (minimum 8 characters). Challenges expire after ten
+minutes, allow five wrong attempts and a resend after sixty seconds, and are
+bound to role and email. Successful reset consumes the code and revokes tokens.
+Legacy codes in `users.verification_code` no longer authorize seller reset.
+Phone recovery returns 422; it needs a supported SMS challenge service before use.
+
+## Banks and withdrawals
+
+| Method and route | Contract |
+| --- | --- |
+| GET `seller/banks` | `{data:[{name,code}]}`; Nigerian Paystack directory, cached six hours |
+| POST `seller/bank/resolve` | `{bank_code:"058",account_number:"0123456789"}` → `{result:true,data:{account_name,account_number,bank_code}}`; ten requests/minute |
+| POST `seller/shop-update` | Save `bank_routing_no` as a string bank code, `bank_acc_no` as a ten-digit string, and `bank_name`. Changed bank details are resolved again server-side; supplied account name is replaced with the resolved name. |
+| GET `seller/shop/info` | Adds `bank_verified` and numeric `commission_rate` plus existing balances and limits. |
+| POST `seller/withdraw-request/store` | 422 until the exact saved bank code, account number and resolved name are verified. Existing minimum, available-balance and pending-reservation rules remain. |
+
+Resolution alone does not save bank details. Verification is a server-owned snapshot
+in existing `shops.business_info.bank_verification`; no client boolean can authorize
+withdrawal. Existing accounts must resave bank code/account details once to verify.
+Paystack secret configuration is required (503 if absent); no live resolution or
+payout was exercised. Payouts retain the existing manual processing flow.
+
+## Food menu
+
+- `GET seller/products/all` accepts `listing_type`, `search`, `published` (0/1),
+  `availability` (`sold_out`, `scheduled`, `always`), `per_page` (1–50), and `page`.
+  Filters apply before pagination. `filter_counts` counts the search/type scope
+  before the published/availability facets. Sold-out uses `FoodAvailability`;
+  scheduled/always describe configured availability mode.
+- `GET seller/products/categories?listing_type=food` returns categories already
+  used by food products, plus their ancestors, with unrelated branches removed.
+  This derives classification from existing product/category relationships; it is
+  not an admin-configurable food category flag. A catalog with no categorized
+  food products returns an empty food tree. Omit the filter for the full tree.
+- `POST seller/products/add` retains its inputs and returns HTTP 201 with
+  `{result:true,message,data:{id,product}}`.
+- `POST seller/products/update/{id}` accepts partial top-level food fields.
+  Omitted tags, stock rows, photos and configuration remain. When `food_meta` is
+  supplied, send the complete required food configuration. Arrays replace their
+  old values. The quick availability endpoint remains the partial metadata API.
+  Admin `featured`, `todays_deal`, and `approved` are not writable by sellers;
+  food edits keep the existing approval, including when admin approval is enabled.
+  The separate non-food editing contract remains a full submission.
+- `food_meta.handling_tags` supports unique `hot,cold,liquid,upright,fragile,heavy,bulky,dry`
+  values (max eight). Product metadata retains these and seller/rider order item
+  resources expose `handling_tags`. Existing orders read current product tags.
+- Seller reviews paginate ten per page. Product edits retain owned-image checks.
+
+## Food orders
+
+Use the canonical statuses on list, detail and updates:
+`pending → confirmed → ready_to_deliver → picked_up → on_the_way → delivered`.
+Food cancellation is allowed from any non-final status, including `picked_up` and
+`on_the_way`. `cancel_reason` is required and must be `item_unavailable`, `too_busy`,
+`closing_soon`, `cannot_deliver`, `combination`, or `other`. Optional `cancel_note`
+is limited to 240 characters. A cancellation is saved in
+existing `orders.cancel_reason`, exposed on customer and seller detail, and runs
+the existing restock/notification service. Closed orders cannot transition again. Paid online cancellations retain the existing
+refund process; this endpoint does not initiate an automatic Paystack refund.
+Repeat updates to the current status are idempotent. Invalid jumps return 422.
+Non-food order transition behavior remains unchanged.
+
+`GET seller/dashboard/sales-stat` retains seven date-keyed rows. `total` and
+`seller_earnings` now contain recorded commission-history seller earnings;
+`gross_sales` contains order totals. Grouping uses delivery date in application
+timezone, never creation date. Orders without a delivery timestamp are excluded;
+missing commission records contribute zero earnings, not estimated revenue.
+
+## Conversations, verification and support
+
+- Conversations are seller-owned. List is paginated (default ten, max fifty) and
+  adds `is_seen` and `last_message_at`. Opening messages marks receiver viewed;
+  seller reply resets the customer's viewed flag. Foreign/unknown threads return
+  404. Missing conversation settings are treated as disabled.
+- Coupon edit/update/delete reject foreign or missing coupons with 404.
+- Missing verification form returns `[]`; submitting without configured fields or
+  missing required values returns 422. Text, configured choices, and image/PDF
+  files up to 5 MB are validated. Approved shops cannot resubmit verification.
+- Support lists preserve the default legacy shape; request `per_page=1..50` for
+  `data` and `meta` pagination. Rows add `code`. Create/reply accept comma-separated
+  `attachments` upload IDs; only the seller's image uploads are accepted. Existing
+  `tickets.files` / `ticket_replies.files` columns are reused. Replies include
+  `attachments: string[]` URLs, including the opening message. Attachment-only
+  replies are supported.
+- `POST file/image-upload` delegates to the hardened shared image uploader:
+  generated filename, decoded image MIME validation, raster images only, 5 MB max.
+  Client filenames never determine write paths. Config settings remain allowlisted.
+
+## App version and notifications
+
+`GET get-app-version?app=vendor&platform=android` returns `{version:"1.0.0"}`.
+`app` is `customer|vendor`, `platform` is `android|ios`; omitted values default to
+customer/android. Configure `CUSTOMER_ANDROID_MIN_VERSION`,
+`CUSTOMER_IOS_MIN_VERSION`, `VENDOR_ANDROID_MIN_VERSION`, `VENDOR_IOS_MIN_VERSION`.
+These are minimum supported semantic versions, not app release/build numbers.
+
+Order notifications use `notification_type_id` and nested `data` containing
+`order_id`, `order_code`, `user_id`, `seller_id`, `status`. Do not assume `name`
+exists. `read_at` remains the unread indicator; listing does not mark items read.
+
+## Deferred work and deployment checks
+
+Plate requests, complete destination-shop onboarding/activation, native registration/UI work,
+social login and biometric decisions remain outside this backend pass. No mobile
+feature flag or TODO was changed. Native device QA, real SMTP, Paystack resolution,
+manual payout, S3 and push delivery still require deployment credentials/testing.
+Run migrations and refresh cached config through the normal deployment process;
+this change did not migrate or modify the real database.
+
+## Validation recorded for this change
+
+- 13 isolated vendor regression tests and six platform-join regression tests passed,
+  covering role and
+  ownership checks, provider-faked bank verification, partial food updates, status
+  sequence/cancellation stock restoration, support files, food categories, phone
+  migration and delivery-date earnings.
+- Full suite after v2: 115 of 116 tests passed; `ExampleTest::testBasicTest` expects homepage
+  HTTP 200 but receives 503 while this environment is in maintenance mode. The
+  maintenance state was not changed.
+- PHP syntax checks and generated API documentation freshness passed.
+
+## Existing seller platform join (v2)
+
+This is an account session awaiting separate destination-shop onboarding, as chosen
+by the product owner. It never converts or duplicates the existing product shop.
+Both directions use the same contract (`stuqet` → product, `stufood` → food).
+
+1. If a native registration attempt returns an existing-email error, prompt for the
+   existing account credentials. Registration does not silently authenticate a
+   matching email. Send `POST /api/v2/auth/login` with `user_type=seller`,
+   `login_by=email`, `email`, `password`, and `platform=stufood` (or `stuqet`).
+2. A first join to a different platform returns HTTP 202:
+
+   ```json
+   {
+     "result": true,
+     "code": "platform_verification_required",
+     "platform": "stufood",
+     "verification_token": "<opaque 64-character challenge>",
+     "emails": [{"purpose": "account", "email": "vendor@example.com", "verified": false}],
+     "delivery_failed": false
+   }
+   ```
+
+   Display the existing-account verification prompt and OTP screen. A prior account
+   email ownership timestamp does not bypass the fresh destination check. No login
+   token is issued yet. Do not store the password while waiting for the OTP.
+3. Use these POST endpoints, all under `/api/v2/seller/platform/verification/`:
+
+   | Route suffix | JSON fields |
+   | --- | --- |
+   | `status` | `verification_token`, `platform` |
+   | `resend` | `verification_token`, `platform` |
+   | `confirm` | `verification_token`, `platform`, six-digit `code` |
+
+   The challenge lasts twenty minutes; each code lasts ten minutes. Five failed
+   attempts exhaust a code, resend waits sixty seconds, and starting a replacement
+   challenge invalidates the older destination challenge. Registration/school OTPs
+   cannot be used for platform confirmation. Wrong-platform, changed-email, banned,
+   expired and replayed challenges are rejected. SMTP failures remain visible.
+4. Successful confirmation automatically returns the existing seller login shape
+   with the **same user ID**, `platform`, `code=platform_onboarding_required`,
+   `onboarding_required=true`, `access_token`, `token_type=Bearer`, and `expires_at`.
+   The current shop category in `user.business_category` is preserved; it does not
+   become food after an account-email OTP.
+5. Save the token and open separate shop onboarding. The one-hour token has only
+   the `seller:onboarding:<platform>` ability. It permits GET `auth/user`, GET
+   `auth/logout`, and GET `seller/platform/onboarding-status`. The last endpoint
+   returns the destination `business_category`, source `existing_shop_category`,
+   `platform`, and `onboarding_required=true`. Every other API request with that
+   token returns 403; it cannot access shop settings, orders, payments, or create
+   food listings. It is never a vendor-dashboard authorization token.
+6. After session expiry, password login with the same destination resumes the
+   restricted onboarding session without another first-join OTP, provided the
+   stored destination verification still matches the current account email.
+
+Run `php artisan migrate --path=database/migrations/2026_12_12_000003_create_seller_platform_verifications_table.php`
+through normal deployment before enabling the destination selector. It adds
+verification state only, not another account/shop or full platform activation.
+Existing school email identity and its uniqueness/verification timestamps remain
+unchanged. Original source-platform tokens and shop data are preserved.
+
+**Completion boundary:** separate shop onboarding and its server-side activation
+contract still need implementation. No endpoint in this pass completes that step.
+Until then the mobile developer must keep the account in onboarding, not send it
+back through public new-user registration or navigate it to an empty food dashboard.
+Native onboarding UI, Google/Apple visibility and biometric screens were not changed.

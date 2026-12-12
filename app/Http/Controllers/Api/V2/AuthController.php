@@ -148,6 +148,8 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
+        $request->validate(['platform' => 'sometimes|required|in:stuqet,stufood']);
+        if ($request->filled('platform')) $request->validate(['user_type' => 'required|in:seller']);
         $messages = array(
             'email.required' => $request->login_by == 'email' ? translate('Email is required') : translate('Phone is required'),
             'email.email' => translate('Email must be a valid email address'),
@@ -189,7 +191,7 @@ class AuthController extends Controller
             $user = User::whereIn('user_type', ['seller'])
                 ->where(function ($query) use ($req_email) {
                     $query->where('email', $req_email)
-                        ->orWhere('phone', $req_email);
+                        ->when(!str_contains($req_email, '@') && \App\Support\SellerPhone::normalize($req_email) !== '', fn ($q) => $q->orWhere('phone', \App\Support\SellerPhone::normalize($req_email)));
                 })
                 ->first();
         } else {
@@ -214,6 +216,7 @@ class AuthController extends Controller
                     if ($registrationApprovalPending) {
                         return response()->json(['result' => false, 'message' => translate('Your seller account is under review. We will notify you once approved.'), 'code' => 'under_review', 'user' => null], 401);
                     }else{
+                        if ($seller_condition && $request->filled('platform')) return app(\App\Services\SellerPlatformVerification::class)->login($user, $request->platform);
                         $tempUserId = $request->has('temp_user_id') ? $request->temp_user_id : null;
                         return $this->loginSuccess($user,'', $tempUserId);
                     }
@@ -238,6 +241,8 @@ class AuthController extends Controller
         $data['school'] = $school ? ['id' => $school->id, 'name' => $school->name, 'code' => $school->code] : null;
         $data['interests'] = $user->food_interests ?? [];
         $data['avatar_url'] = $user->avatar_original ? uploaded_asset($user->avatar_original) : $user->avatar;
+        $ability = collect($user->currentAccessToken()?->abilities ?? [])->first(fn ($value) => str_starts_with($value, 'seller:onboarding:'));
+        if ($ability) { unset($data['shop']); $data['platform'] = substr($ability, strlen('seller:onboarding:')); $data['onboarding_required'] = true; }
         return response()->json($data);
     }
 
@@ -416,7 +421,7 @@ class AuthController extends Controller
         return $this->loginSuccess($user);
     }
 
-    public function loginSuccess($user, $token = null, $tempUserId = null)
+    public function loginSuccess($user, $token = null, $tempUserId = null, array $context = [])
     {
 
         if (!$token) {
@@ -440,11 +445,12 @@ class AuthController extends Controller
         }
 
         return response()->json([
+            ...$context,
             'result' => true,
             'message' => translate('Successfully logged in'),
             'access_token' => $token,
             'token_type' => 'Bearer',
-            'expires_at' => null,
+            'expires_at' => $context['expires_at'] ?? null,
             'user' => [
                 'id' => $user->id,
                 'type' => $user->user_type,
@@ -453,6 +459,9 @@ class AuthController extends Controller
                 'avatar' => $user->avatar,
                 'avatar_original' => uploaded_asset($user->avatar_original),
                 'phone' => $user->phone,
+                'business_category' => $user->user_type === 'seller' ? $user->shop?->business_category : null,
+                'student_status' => $user->user_type === 'seller' ? $user->shop?->student_status : null,
+                'school_id' => $user->user_type === 'seller' ? $user->shop?->school_id : $user->school_id,
                 'email_verified' => $user->email_verified_at != null
             ]
         ]);

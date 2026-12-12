@@ -12,6 +12,11 @@ class ShopSettingsResource extends ShopDetailsCollection
     {
         $pending = (float) SellerWithdrawRequest::where('user_id', $this->user_id)->where('status', 0)->sum('amount');
         return array_merge(parent::toArray($request), [
+            'bank_verified' => \App\Support\VerifiedSellerBank::check($this->resource),
+            'business_category' => $this->business_category,
+            'student_status' => $this->student_status,
+            'school_id' => $this->school_id,
+            'commission_rate' => (float) get_setting('vendor_commission', 0),
             'followers' => $this->followers()->count(),
             'shipping_cost' => (float) $this->shipping_cost,
             'banner' => $this->top_banner_image ? uploaded_asset(explode(',', $this->top_banner_image)[0]) : null,

@@ -18,6 +18,7 @@ class OrderDetailResource extends JsonResource
          
         $shipping_address = json_decode($this->shipping_address);
         return [
+            'cancel_reason' => $this->cancel_reason,
             'id' => $this->id,
             'note' => $this->additional_info ?? '',
             'tracking_code' => $this->tracking_code ?? '',

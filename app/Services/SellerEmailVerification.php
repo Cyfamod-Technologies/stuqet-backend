@@ -126,7 +126,7 @@ class SellerEmailVerification
         return $purpose === 'account' ? (bool) $user->email_verified_at : (bool) $user->school_email_verified_at;
     }
 
-    private function send(array &$state, string $purpose, string $email): void
+    public function send(array &$state, string $purpose, string $email): void
     {
         do {
             $code = (string) random_int(100000, 999999);

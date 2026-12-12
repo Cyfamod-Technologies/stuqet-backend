@@ -37,6 +37,8 @@ class FoodListingRules
         $rules['food_meta.auto_time_based'] = 'nullable|boolean';
         $rules['food_meta.auto_stock_based'] = 'nullable|boolean';
         $rules['food_meta.manual_override'] = ['nullable', Rule::in(['auto', 'available', 'sold_out'])];
+        $rules['food_meta.handling_tags'] = 'nullable|array|max:8';
+        $rules['food_meta.handling_tags.*'] = ['distinct', Rule::in(['hot', 'cold', 'liquid', 'upright', 'fragile', 'heavy', 'bulky', 'dry'])];
         return $rules;
     }
 }

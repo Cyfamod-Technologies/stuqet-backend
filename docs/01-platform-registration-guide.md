@@ -126,15 +126,27 @@ Rules for the cross-platform flow:
 7. Preserve separate platform sessions, shops, listings and category-specific data.
    Shared credentials do not authorize food listings as products or vice versa.
 
-**Implementation status:** the current backend supports new product and food
-registrations through shared endpoints and verifies their required emails. It does
-not yet implement existing-account platform linking, platform-bound re-verification,
-or per-platform activation enforcement. `POST /api/v2/auth/login` currently has no
-platform selector, and `users.email_verified_at` is account-wide. Do not claim that
-cross-platform re-verification is implemented or add a client-only approximation.
-A future backend task must add and test the platform-aware contract before mobile
-onboarding can rely on it; this section specifies requirements, not new live fields
-or endpoints.
+**Implementation status (2026-12-12, v2):** new product and food registrations
+continue using the shared registration endpoints. Existing sellers can now select
+`platform=stuqet|stufood` on `POST /api/v2/auth/login` after proving their existing
+password. A different destination returns `platform_verification_required` and a
+fresh destination-bound account-email OTP. Confirmation persists proof in
+`seller_platform_verifications` (user, platform, exact email, verified timestamp),
+without changing `users.email_verified_at` or the source shop.
+
+The product owner chose **sign into the account, then require separate food-shop
+onboarding**. Confirmation therefore returns an expiring, restricted onboarding
+session with `onboarding_required=true`, not an activated seller-dashboard session.
+That token only permits account identity, logout and onboarding status. The server
+blocks all other API usage. Existing access tokens for the source platform remain
+valid. Subsequent password login to the verified destination can resume onboarding
+without another first-join OTP while the verified email remains unchanged.
+
+Full destination-shop creation, multi-shop selection/data isolation and activation
+are still separate work. There is no food-shop completion endpoint in this pass.
+Do not route onboarding-only accounts to the food dashboard or create a second user.
+The current source shop/category is preserved. See the exact endpoint contract in
+[mobile-api-reference.md](mobile-api-reference.md#existing-seller-platform-join-v2).
 
 **Current shop limitation:** `User::shop()` is a `hasOne` relation and a shop has
 one `business_category`. Supporting the same person with both a product shop and
@@ -259,9 +271,9 @@ legacy pending registrations retain their prior admin approval behavior.
 ### Login, logout and recovery
 
 `POST /api/v2/auth/login` accepts `email`, `password`, `login_by=email`, and
-`user_type=seller` for both products. This currently authenticates the shared account;
-it does not perform the required future second-platform activation check described
-above. A successful ordinary login returns the login
+`user_type=seller` for both products. An explicit optional `platform=stuqet|stufood`
+selects the destination; joining another platform uses the restricted OTP/onboarding
+flow above. Without the selector, the existing source-account login is preserved. A successful ordinary login returns the login
 response. An unfinished new registration returns HTTP `202` with
 `code=verification_required` and a fresh challenge; route it back to verification,
 not the dashboard. This resumes users who closed the registration page. An expired
@@ -349,3 +361,13 @@ configuration afterward. This prevents an admin signed in on the same local host
 from overriding the seller token sent by the dashboard. Invalid tokens must not
 fall back to browser sessions. Cookie-only API and legacy web authentication retain
 their existing behavior. Keep role and ban checks in place.
+
+### Vendor API hardening and mobile handoff (2026-12-12)
+
+See [mobile API handoff](mobile-api-reference.md) for seller role enforcement,
+food category boundaries, bank verification, normalized phone migration and food
+order/edit contracts. Shared seller recovery now uses the existing hashed,
+role/email-bound reset service with expiry and attempt/resend limits. It supports
+email only; phone recovery is rejected until a supported SMS service exists.
+No mobile source was modified. Cross-platform email proof and restricted onboarding
+sessions are available; full destination-shop activation remains unimplemented.

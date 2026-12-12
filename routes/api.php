@@ -29,14 +29,15 @@ Route::group(['prefix' => 'v2/auth', 'middleware' => ['app_language']], function
         });
     });
     Route::controller(PasswordResetController::class)->group(function () {
-        Route::post('password/forget_request', 'forgetRequest');
-        Route::post('password/confirm_reset', 'confirmReset');
-        Route::post('password/resend_code', 'resendCode');
+        Route::post('password/forget_request', 'forgetRequest')->middleware('throttle:6,1');
+        Route::post('password/confirm_reset', 'confirmReset')->middleware('throttle:30,1');
+        Route::post('password/resend_code', 'resendCode')->middleware('throttle:6,1');
     });
 });
 
 Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
 
+    Route::get('get-app-version', [\App\Http\Controllers\Api\V2\AppVersionController::class, 'show']);
     Route::get('schools', [SchoolController::class, 'index']);
     Route::get('schools/{id}', [SchoolController::class, 'show']);
 

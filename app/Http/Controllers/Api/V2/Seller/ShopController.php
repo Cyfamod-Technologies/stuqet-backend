@@ -116,29 +116,22 @@ class ShopController extends Controller
 
     public function sales_stat()
     {
-        $data = Order::where('created_at', '>=', Carbon::now()->subDays(7))
-            ->where('seller_id', '=', auth()->user()->id)
-            ->where('delivery_status', '=', 'delivered')
-            ->select(DB::raw("sum(grand_total) as total, DATE_FORMAT(created_at, '%b-%d') as date"))
-            ->groupBy(DB::raw("DATE_FORMAT(created_at, '%Y-%m-%d')"))
-            ->get()->toArray();
-
-        $sales_array = [];
-        for ($i = 1; $i < 8; $i++) {
-            $new_date = date("M-d", strtotime(($i - 1) . " days ago"));
-
-            $sales_array[$i]['date'] = $new_date;
-            $sales_array[$i]['total'] = 0;
-
-            if (!empty($data)) {
-                $key = array_search($new_date, array_column($data, 'date'));
-                if (is_numeric($key)) {
-                    $sales_array[$i]['total'] = $data[$key]['total'];
-                }
+        $zone = config('app.timezone'); $days = [];
+        for ($i = 0; $i < 7; $i++) { $date = now($zone)->subDays($i); $days[$date->format('Y-m-d')] = ['date' => $date->format('M-d'), 'total' => 0, 'gross_sales' => 0, 'seller_earnings' => 0]; }
+        Order::where('seller_id', auth()->id())->where('delivery_status', 'delivered')->orderBy('id')->chunkById(200, function ($orders) use (&$days, $zone) {
+            $earnings = CommissionHistory::where('seller_id', auth()->id())->whereIn('order_id', $orders->pluck('id'))->selectRaw('order_id, SUM(seller_earning) as earning')->groupBy('order_id')->pluck('earning', 'order_id');
+            foreach ($orders as $order) {
+                $at = $order->delivered_date;
+                if (!$at) $at = collect($order->status_history ?? [])->last(fn ($event) => ($event['status'] ?? null) === 'delivered')['at'] ?? null;
+                if (!$at) continue; // Creation time is not delivery time.
+                $key = Carbon::parse($at, $zone)->setTimezone($zone)->format('Y-m-d');
+                if (!isset($days[$key])) continue;
+                $days[$key]['gross_sales'] += (float) $order->grand_total;
+                $days[$key]['seller_earnings'] += (float) ($earnings[$order->id] ?? 0);
+                $days[$key]['total'] = $days[$key]['seller_earnings'];
             }
-        }
-
-        return Response()->json($sales_array);
+        });
+        return response()->json(array_combine(range(1, 7), array_values($days)));
     }
 
     public function category_wise_products()
@@ -182,8 +175,8 @@ class ShopController extends Controller
         return response()->json([
             'result' => true,
             'id' => $shop->id,
-            'package_name' => $shop->seller_package->name,
-            'package_img' => uploaded_asset($shop->seller_package->logo)
+            'package_name' => $shop?->seller_package?->name,
+            'package_img' => uploaded_asset($shop?->seller_package?->logo)
 
         ]);
     }
@@ -230,7 +223,7 @@ class ShopController extends Controller
                 $user->name = $request->name;
                 $user->email = $request->email;
                 $user->school_email = $isStudent ? $request->school_email : null;
-                $user->phone = ($request->filled('country_code') ? ' '.$request->country_code : '').preg_replace('/\D+/', '', $request->phone);
+                $user->phone = \App\Support\SellerPhone::normalize(($request->country_code ?? '').$request->phone);
                 $user->user_type = 'seller';
                 $user->password = Hash::make($request->password);
                 $user->email_verified_at = null;
@@ -266,43 +259,41 @@ class ShopController extends Controller
 
     public function getVerifyForm()
     {
-        $forms = BusinessSetting::where('type', 'verification_form')->first();
-        return response()->json(json_decode($forms->value));
+        return response()->json(json_decode(BusinessSetting::where('type', 'verification_form')->value('value') ?? '[]', true) ?: []);
     }
 
     public function store_verify_info(Request $request)
     {
-        $data = array();
-        $i = 0;
-        foreach (json_decode(BusinessSetting::where('type', 'verification_form')->first()->value) as $key => $element) {
-            $item = array();
-            if ($element->type == 'text') {
-                $item['type'] = 'text';
-                $item['label'] = $element->label;
-                $item['value'] = $request['element_' . $i];
-            } elseif ($element->type == 'select' || $element->type == 'radio') {
-                $item['type'] = 'select';
-                $item['label'] = $element->label;
-                $item['value'] = $request['element_' . $i];
-            } elseif ($element->type == 'multi_select') {
-                $item['type'] = 'multi_select';
-                $item['label'] = $element->label;
-                $item['value'] = json_encode($request['element_' . $i]);
-            } elseif ($element->type == 'file') {
-                $item['type'] = 'file';
-                $item['label'] = $element->label;
-                $item['value'] = $request['element_' . $i]->store('uploads/verification_form');
+        $shop = Shop::where('user_id', auth()->id())->firstOrFail();
+        abort_if((bool) $shop->verification_status, 422, 'This shop is already verified.');
+        $form = json_decode(BusinessSetting::where('type', 'verification_form')->value('value') ?? '[]', true) ?: [];
+        abort_if(!$form, 422, 'Shop verification is not configured.');
+        $rules = [];
+        foreach ($form as $i => $element) {
+            $field = 'element_'.$i;
+            $options = is_array($element['options'] ?? null) ? $element['options'] : (json_decode($element['options'] ?? '[]', true) ?: []);
+            $rules[$field] = match ($element['type']) {
+                'text' => ['required', 'string', 'max:2000'],
+                'select', 'radio' => ['required', \Illuminate\Validation\Rule::in($options)],
+                'multi_select' => ['required', 'array', 'min:1'],
+                'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+                default => ['prohibited'],
+            };
+            if ($element['type'] === 'multi_select') $rules[$field.'.*'] = [\Illuminate\Validation\Rule::in($options)];
+        }
+        $input = $request->validate($rules);
+        return DB::transaction(function () use ($input, $form) {
+            $shop = Shop::where('user_id', auth()->id())->lockForUpdate()->firstOrFail();
+            abort_if((bool) $shop->verification_status, 422, 'This shop is already verified.');
+            $data = [];
+            foreach ($form as $i => $element) {
+                $value = $input['element_'.$i];
+                if ($element['type'] === 'file') $value = $value->store('uploads/verification_form');
+                elseif ($element['type'] === 'multi_select') $value = json_encode($value);
+                $data[] = ['type' => $element['type'] === 'radio' ? 'select' : $element['type'], 'label' => $element['label'], 'value' => $value];
             }
-            array_push($data, $item);
-            $i++;
-        }
-
-        $shop = auth()->user()->shop;
-        $shop->verification_info = json_encode($data);
-        if ($shop->save()) {
-            return $this->success(translate('Your shop verification request has been submitted successfully!'));
-        }
-
-        return $this->failed(translate('Something Went Wrong!'));
+            $shop->verification_info = json_encode($data); $shop->save();
+            return $this->success('Your shop verification request has been submitted successfully!');
+        });
     }
 }

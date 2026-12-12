@@ -6,7 +6,10 @@ use Route;
 
 Route::group(['prefix' => 'v2/seller', 'middleware' => ['app_language']], function () {
 
-    Route::middleware(['auth:sanctum'])->group(function () {
+    Route::middleware(['auth:sanctum', \App\Http\Middleware\ActiveSeller::class])->group(function () {
+
+        Route::get('banks', [BankController::class, 'index']);
+        Route::post('bank/resolve', [BankController::class, 'resolve'])->middleware('throttle:10,1');
 
         Route::get('products/schools', [\App\Http\Controllers\Api\V2\SchoolController::class, 'index']);
 
@@ -182,6 +185,11 @@ Route::group(['prefix' => 'v2/seller', 'middleware' => ['app_language']], functi
         });
 
     });
+
+    Route::get('platform/onboarding-status', [PlatformVerificationController::class, 'onboardingStatus'])->middleware(['auth:sanctum', \App\Http\Middleware\ActiveSeller::class]);
+    Route::post('platform/verification/status', [PlatformVerificationController::class, 'status'])->middleware('throttle:30,1');
+    Route::post('platform/verification/confirm', [PlatformVerificationController::class, 'confirm'])->middleware('throttle:10,1');
+    Route::post('platform/verification/resend', [PlatformVerificationController::class, 'resend'])->middleware('throttle:6,1');
 
     Route::post('registration/verification/status', [EmailVerificationController::class, 'status'])->middleware('throttle:30,1');
     Route::post('registration/verification/confirm', [EmailVerificationController::class, 'confirm'])->middleware('throttle:10,1');

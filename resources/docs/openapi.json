@@ -438,6 +438,14 @@
                                         ],
                                         "default": "customer"
                                     },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "stuqet",
+                                            "stufood"
+                                        ],
+                                        "description": "Optional seller destination. Cross-platform joins return a fresh email OTP challenge and then an onboarding-only session, not vendor dashboard access."
+                                    },
                                     "temp_user_id": {
                                         "type": "string",
                                         "description": "Optional guest cart identifier."
@@ -507,7 +515,7 @@
                 ],
                 "summary": "Confirm Reset",
                 "operationId": "post_api_v2_auth_password_confirm_reset_3ded525b",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Customer recovery requires email_or_phone, user_type=customer, verification_code, password and password_confirmation. Customer codes expire after ten minutes, allow five attempts, and are single-use. Successful customer reset revokes existing API tokens.",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Email recovery requires email_or_phone, user_type (customer, seller or delivery_boy), verification_code, password and password_confirmation (minimum eight characters). Codes are role/email-bound, expire after ten minutes, allow five attempts and are single-use. Successful reset revokes existing API tokens. Phone recovery is not supported.",
                 "security": [
                     {
                         "SystemKey": []
@@ -538,22 +546,23 @@
                                 "properties": {
                                     "email_or_phone": {
                                         "type": "string",
-                                        "description": "Required account email for customer recovery."
+                                        "description": "Required account email for role-bound customer, seller or rider recovery."
                                     },
                                     "password": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): password = required|string|min:8|confirmed. Validation declaration (may be conditional): password = required|string|min:8|confirmed. Validation declaration (may be conditional): password = required|string|min:6|confirmed.",
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): password = required|string|min:8|confirmed.",
                                         "type": "string"
                                     },
                                     "user_type": {
                                         "type": "string",
                                         "enum": [
                                             "customer",
-                                            "seller"
+                                            "seller",
+                                            "delivery_boy"
                                         ],
-                                        "description": "Send customer for the email-bound customer recovery flow."
+                                        "description": "Send customer, seller or delivery_boy for the email-bound recovery flow."
                                     },
                                     "verification_code": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): verification_code = required|digits:6. Validation declaration (may be conditional): verification_code = required|digits:6. Validation declaration (may be conditional): verification_code = required|digits:6."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): verification_code = required|digits:6."
                                     },
                                     "password_confirmation": {
                                         "type": "string",
@@ -605,18 +614,19 @@
                                 "properties": {
                                     "email_or_phone": {
                                         "type": "string",
-                                        "description": "Required account email for customer recovery."
+                                        "description": "Required account email for role-bound customer, seller or rider recovery."
                                     },
                                     "send_code_by": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): send_code_by = required|in:email."
+                                        "description": " Validation declaration (may be conditional): send_code_by = required|in:email."
                                     },
                                     "user_type": {
                                         "type": "string",
                                         "enum": [
                                             "customer",
-                                            "seller"
+                                            "seller",
+                                            "delivery_boy"
                                         ],
-                                        "description": "Send customer for the email-bound customer recovery flow."
+                                        "description": "Send customer, seller or delivery_boy for the email-bound recovery flow."
                                     }
                                 },
                                 "additionalProperties": true
@@ -664,18 +674,19 @@
                                 "properties": {
                                     "email_or_phone": {
                                         "type": "string",
-                                        "description": "Required account email for customer recovery."
+                                        "description": "Required account email for role-bound customer, seller or rider recovery."
                                     },
                                     "user_type": {
                                         "type": "string",
                                         "enum": [
                                             "customer",
-                                            "seller"
+                                            "seller",
+                                            "delivery_boy"
                                         ],
-                                        "description": "Send customer for the email-bound customer recovery flow."
+                                        "description": "Send customer, seller or delivery_boy for the email-bound recovery flow."
                                     },
                                     "verify_by": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): verify_by = required|in:email."
+                                        "description": " Validation declaration (may be conditional): verify_by = required|in:email."
                                     }
                                 },
                                 "additionalProperties": true
@@ -4352,43 +4363,6 @@
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
                     }
-                },
-                "requestBody": {
-                    "required": false,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "filename": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
-                                    },
-                                    "gif": {
-                                        "description": " Validation declaration (may be conditional): gif = image."
-                                    },
-                                    "image": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
-                                    },
-                                    "jpeg": {
-                                        "description": " Validation declaration (may be conditional): jpeg = image."
-                                    },
-                                    "jpg": {
-                                        "description": " Validation declaration (may be conditional): jpg = image."
-                                    },
-                                    "png": {
-                                        "description": " Validation declaration (may be conditional): png = image."
-                                    },
-                                    "svg": {
-                                        "description": " Validation declaration (may be conditional): svg = image."
-                                    },
-                                    "webp": {
-                                        "description": " Validation declaration (may be conditional): webp = image."
-                                    }
-                                },
-                                "additionalProperties": true
-                            }
-                        }
-                    }
                 }
             }
         },
@@ -5565,6 +5539,53 @@
                         "schema": {
                             "type": "string",
                             "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
+        "/api/v2/get-app-version": {
+            "get": {
+                "tags": [
+                    "Customer and shared"
+                ],
+                "summary": "Show",
+                "operationId": "get_api_v2_get_app_version_cdc4e263",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    },
+                    {
+                        "name": "app",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): app = nullable|in:customer,vendor."
+                        }
+                    },
+                    {
+                        "name": "platform",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): platform = nullable|in:android,ios."
                         }
                     }
                 ],
@@ -8809,6 +8830,91 @@
                 }
             }
         },
+        "/api/v2/seller/bank/resolve": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Resolve",
+                "operationId": "post_api_v2_seller_bank_resolve_47fc07e7",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "account_number": {
+                                        "description": " Validation declaration (may be conditional): account_number = required|string|digits:10.",
+                                        "type": "string"
+                                    },
+                                    "bank_code": {
+                                        "description": " Validation declaration (may be conditional): bank_code = required|string|regex:/^[0-9]{3,10}$/.",
+                                        "type": "string"
+                                    }
+                                },
+                                "additionalProperties": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/banks": {
+            "get": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Index",
+                "operationId": "get_api_v2_seller_banks_75ddce25",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
         "/api/v2/seller/commission-list": {
             "get": {
                 "tags": [
@@ -8874,6 +8980,24 @@
                             "type": "string",
                             "default": "en"
                         }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Pagination page number."
+                        }
                     }
                 ],
                 "responses": {
@@ -8921,10 +9045,12 @@
                                 "type": "object",
                                 "properties": {
                                     "conversation_id": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): conversation_id = required|integer.",
+                                        "type": "integer"
                                     },
                                     "message": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): message = required|string|max:5000.",
+                                        "type": "string"
                                     }
                                 },
                                 "additionalProperties": true
@@ -10271,7 +10397,7 @@
                 ],
                 "summary": "Update Delivery Status",
                 "operationId": "post_api_v2_seller_orders_update_delivery_status_d2629e0f",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Food orders follow pending > confirmed > ready_to_deliver > picked_up > on_the_way > delivered. Any non-final food order may be cancelled with cancel_reason: item_unavailable, too_busy, closing_soon, cannot_deliver, combination or other; optional cancel_note is limited to 240 characters.",
                 "security": [
                     {
                         "SystemKey": [],
@@ -10398,6 +10524,220 @@
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/platform/onboarding-status": {
+            "get": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Onboarding Status",
+                "operationId": "get_api_v2_seller_platform_onboarding_status_3bd63d6c",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/platform/verification/confirm": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Confirm",
+                "operationId": "post_api_v2_seller_platform_verification_confirm_5e15716c",
+                "description": "Existing-credential platform join only. Tokens are separate from registration verification. Account-email OTPs are destination-bound, expire in ten minutes and allow five attempts; resend waits sixty seconds. Confirmation returns a one-hour onboarding-only Bearer token with onboarding_required=true. It does not create another shop or enable the destination dashboard.",
+                "security": [
+                    {
+                        "SystemKey": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "verification_token",
+                                    "platform",
+                                    "code"
+                                ],
+                                "properties": {
+                                    "verification_token": {
+                                        "type": "string",
+                                        "minLength": 64,
+                                        "maxLength": 64
+                                    },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "stuqet",
+                                            "stufood"
+                                        ]
+                                    },
+                                    "code": {
+                                        "type": "string",
+                                        "pattern": "^[0-9]{6}$"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/platform/verification/resend": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Resend",
+                "operationId": "post_api_v2_seller_platform_verification_resend_e7635932",
+                "description": "Existing-credential platform join only. Tokens are separate from registration verification. Account-email OTPs are destination-bound, expire in ten minutes and allow five attempts; resend waits sixty seconds. Confirmation returns a one-hour onboarding-only Bearer token with onboarding_required=true. It does not create another shop or enable the destination dashboard.",
+                "security": [
+                    {
+                        "SystemKey": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "verification_token",
+                                    "platform"
+                                ],
+                                "properties": {
+                                    "verification_token": {
+                                        "type": "string",
+                                        "minLength": 64,
+                                        "maxLength": 64
+                                    },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "stuqet",
+                                            "stufood"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/platform/verification/status": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Status",
+                "operationId": "post_api_v2_seller_platform_verification_status_57841c9e",
+                "description": "Existing-credential platform join only. Tokens are separate from registration verification. Account-email OTPs are destination-bound, expire in ten minutes and allow five attempts; resend waits sixty seconds. Confirmation returns a one-hour onboarding-only Bearer token with onboarding_required=true. It does not create another shop or enable the destination dashboard.",
+                "security": [
+                    {
+                        "SystemKey": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "verification_token",
+                                    "platform"
+                                ],
+                                "properties": {
+                                    "verification_token": {
+                                        "type": "string",
+                                        "minLength": 64,
+                                        "maxLength": 64
+                                    },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "stuqet",
+                                            "stufood"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -10629,7 +10969,7 @@
                 ],
                 "summary": "Store",
                 "operationId": "post_api_v2_seller_products_add_6e2929c6",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Food create/update accepts the same food_meta settings as the seller web form. Food requires a positive unit_price. Unit defaults to portion and min_qty to 1. Update is a full product submission; use the availability endpoint for partial changes. Responses from product list/edit include food_meta and food_availability.",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Food create/update accepts the same food_meta settings as the seller web form. Food requires a positive unit_price. Unit defaults to portion and min_qty to 1. Food updates accept partial top-level fields; when food_meta is supplied send its complete required fields. Omitted tags, stock rows and admin flags are preserved. Existing approval is retained. listing_type must match the seller shop category. Responses from product list/edit include food_meta and food_availability.",
                 "security": [
                     {
                         "SystemKey": [],
@@ -10650,6 +10990,9 @@
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    },
+                    "201": {
+                        "description": "Created. JSON contains result, message and data with id and product."
                     }
                 },
                 "requestBody": {
@@ -10659,6 +11002,14 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "cash_on_delivery": {
+                                        "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): cash_on_delivery = sometimes|boolean.",
+                                        "type": "boolean"
+                                    },
+                                    "category_id": {
+                                        "type": "integer",
+                                        "description": "Primary category; must be one of category_ids."
+                                    },
                                     "category_ids": {
                                         "type": "array",
                                         "items": {
@@ -10683,6 +11034,9 @@
                                     "description": {
                                         "type": "string"
                                     },
+                                    "discount_type": {
+                                        "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): discount_type = sometimes|in:amount,percent."
+                                    },
                                     "food_meta": {
                                         "$ref": "#/components/schemas/FoodMeta"
                                     },
@@ -10698,9 +11052,22 @@
                                     "lang": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
+                                    "listing_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "product",
+                                            "food",
+                                            "service"
+                                        ],
+                                        "description": "Controls additional conditional food_meta/service_meta rules. Defaults to the seller shop category."
+                                    },
                                     "name": {
                                         "type": "string",
                                         "maxLength": 255
+                                    },
+                                    "photos": {
+                                        "type": "string",
+                                        "description": "Comma-separated upload IDs returned by POST /api/v2/seller/file/upload."
                                     },
                                     "product_id": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
@@ -10724,6 +11091,10 @@
                                     "tax_type": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
+                                    "thumbnail_img": {
+                                        "type": "integer",
+                                        "description": "Thumbnail upload ID."
+                                    },
                                     "unit": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
@@ -10732,27 +11103,6 @@
                                         "minimum": 0,
                                         "exclusiveMinimum": true,
                                         "description": "Required base price for food."
-                                    },
-                                    "category_id": {
-                                        "type": "integer",
-                                        "description": "Primary category; must be one of category_ids."
-                                    },
-                                    "listing_type": {
-                                        "type": "string",
-                                        "enum": [
-                                            "product",
-                                            "food",
-                                            "service"
-                                        ],
-                                        "description": "Controls additional conditional food_meta/service_meta rules. Defaults to the seller shop category."
-                                    },
-                                    "photos": {
-                                        "type": "string",
-                                        "description": "Comma-separated upload IDs returned by POST /api/v2/seller/file/upload."
-                                    },
-                                    "thumbnail_img": {
-                                        "type": "integer",
-                                        "description": "Thumbnail upload ID."
                                     },
                                     "button": {
                                         "type": "string",
@@ -10864,11 +11214,37 @@
                         }
                     },
                     {
+                        "name": "availability",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): availability = nullable|in:sold_out,scheduled,always."
+                        }
+                    },
+                    {
                         "name": "listing_type",
                         "in": "query",
                         "required": false,
                         "schema": {
                             "description": " Validation declaration (may be conditional): listing_type = nullable|in:product,food,service."
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): per_page = nullable|integer|between:1,50.",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "published",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": " Validation declaration (may be conditional): published = nullable|boolean.",
+                            "type": "boolean"
                         }
                     },
                     {
@@ -11034,6 +11410,14 @@
                         "schema": {
                             "type": "string",
                             "default": "en"
+                        }
+                    },
+                    {
+                        "name": "listing_type",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): listing_type = nullable|in:food,product,service."
                         }
                     }
                 ],
@@ -11228,6 +11612,24 @@
                                             },
                                             "ingredients": {
                                                 "type": "string"
+                                            },
+                                            "handling_tags": {
+                                                "type": "array",
+                                                "maxItems": 8,
+                                                "uniqueItems": true,
+                                                "items": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "hot",
+                                                        "cold",
+                                                        "liquid",
+                                                        "upright",
+                                                        "fragile",
+                                                        "heavy",
+                                                        "bulky",
+                                                        "dry"
+                                                    ]
+                                                }
                                             },
                                             "availability_mode": {
                                                 "type": "string",
@@ -11766,7 +12168,7 @@
                 ],
                 "summary": "Update",
                 "operationId": "post_api_v2_seller_products_update_product_946ab2cb",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Food create/update accepts the same food_meta settings as the seller web form. Food requires a positive unit_price. Unit defaults to portion and min_qty to 1. Update is a full product submission; use the availability endpoint for partial changes. Responses from product list/edit include food_meta and food_availability.",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message. Partial writes apply to food listings; non-food listings retain full-submit validation. Food create/update accepts the same food_meta settings as the seller web form. Food requires a positive unit_price. Unit defaults to portion and min_qty to 1. Food updates accept partial top-level fields; when food_meta is supplied send its complete required fields. Omitted tags, stock rows and admin flags are preserved. Existing approval is retained. listing_type must match the seller shop category. Responses from product list/edit include food_meta and food_availability.",
                 "security": [
                     {
                         "SystemKey": [],
@@ -11805,6 +12207,14 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "cash_on_delivery": {
+                                        "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): cash_on_delivery = sometimes|boolean.",
+                                        "type": "boolean"
+                                    },
+                                    "category_id": {
+                                        "type": "integer",
+                                        "description": "Primary category; must be one of category_ids."
+                                    },
                                     "category_ids": {
                                         "type": "array",
                                         "items": {
@@ -11829,6 +12239,9 @@
                                     "description": {
                                         "type": "string"
                                     },
+                                    "discount_type": {
+                                        "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): discount_type = sometimes|in:amount,percent."
+                                    },
                                     "food_meta": {
                                         "$ref": "#/components/schemas/FoodMeta"
                                     },
@@ -11844,9 +12257,22 @@
                                     "lang": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
+                                    "listing_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "product",
+                                            "food",
+                                            "service"
+                                        ],
+                                        "description": "Controls additional conditional food_meta/service_meta rules. Defaults to the seller shop category."
+                                    },
                                     "name": {
                                         "type": "string",
                                         "maxLength": 255
+                                    },
+                                    "photos": {
+                                        "type": "string",
+                                        "description": "Comma-separated upload IDs returned by POST /api/v2/seller/file/upload."
                                     },
                                     "product_id": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
@@ -11870,6 +12296,10 @@
                                     "tax_type": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
+                                    "thumbnail_img": {
+                                        "type": "integer",
+                                        "description": "Thumbnail upload ID."
+                                    },
                                     "unit": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
@@ -11878,27 +12308,6 @@
                                         "minimum": 0,
                                         "exclusiveMinimum": true,
                                         "description": "Required base price for food."
-                                    },
-                                    "category_id": {
-                                        "type": "integer",
-                                        "description": "Primary category; must be one of category_ids."
-                                    },
-                                    "listing_type": {
-                                        "type": "string",
-                                        "enum": [
-                                            "product",
-                                            "food",
-                                            "service"
-                                        ],
-                                        "description": "Controls additional conditional food_meta/service_meta rules. Defaults to the seller shop category."
-                                    },
-                                    "photos": {
-                                        "type": "string",
-                                        "description": "Comma-separated upload IDs returned by POST /api/v2/seller/file/upload."
-                                    },
-                                    "thumbnail_img": {
-                                        "type": "integer",
-                                        "description": "Thumbnail upload ID."
                                     },
                                     "button": {
                                         "type": "string",
@@ -11911,11 +12320,7 @@
                                     }
                                 },
                                 "additionalProperties": true,
-                                "required": [
-                                    "name",
-                                    "category_ids",
-                                    "category_id"
-                                ]
+                                "required": []
                             },
                             "example": {
                                 "name": "Jollof rice",
@@ -12515,8 +12920,8 @@
                                         "type": "boolean"
                                     },
                                     "bank_routing_no": {
-                                        "description": " Validation declaration (may be conditional): bank_routing_no = sometimes|nullable|integer|min:0.",
-                                        "type": "integer"
+                                        "description": " Validation declaration (may be conditional): bank_routing_no = sometimes|nullable|string|regex:/^[0-9]{3,10}$/.",
+                                        "type": "string"
                                     },
                                     "cash_on_delivery_status": {
                                         "description": " Validation declaration (may be conditional): cash_on_delivery_status = sometimes|boolean.",
@@ -12637,22 +13042,6 @@
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
-                    }
-                },
-                "requestBody": {
-                    "required": false,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "element_": {
-                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
-                                    }
-                                },
-                                "additionalProperties": true
-                            }
-                        }
                     }
                 }
             }
@@ -12851,6 +13240,25 @@
                             "type": "string",
                             "default": "en"
                         }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": "Read by the controller; type and conditional requirements must be checked for this workflow. Validation declaration (may be conditional): per_page = nullable|integer|between:1,50.",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Pagination page number."
+                        }
                     }
                 ],
                 "responses": {
@@ -12989,23 +13397,6 @@
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
-                    }
-                },
-                "requestBody": {
-                    "required": false,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "reply": {
-                                        "description": " Validation declaration (may be conditional): reply = required|string|min:2|max:2000.",
-                                        "type": "string"
-                                    }
-                                },
-                                "additionalProperties": true
-                            }
-                        }
                     }
                 }
             }
@@ -15155,6 +15546,24 @@
                     },
                     "ingredients": {
                         "type": "string"
+                    },
+                    "handling_tags": {
+                        "type": "array",
+                        "maxItems": 8,
+                        "uniqueItems": true,
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "hot",
+                                "cold",
+                                "liquid",
+                                "upright",
+                                "fragile",
+                                "heavy",
+                                "bulky",
+                                "dry"
+                            ]
+                        }
                     },
                     "availability_mode": {
                         "type": "string",

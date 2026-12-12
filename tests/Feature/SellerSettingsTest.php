@@ -49,6 +49,7 @@ class SellerSettingsTest extends TestCase
         Schema::create('payments', function (Blueprint $table) { $table->id(); $table->integer('seller_id'); $table->decimal('amount', 16, 2); $table->string('payment_method'); $table->string('txn_code')->nullable(); $table->timestamps(); });
         Schema::create('commission_histories', function (Blueprint $table) { $table->id(); $table->integer('seller_id'); $table->integer('order_id')->nullable(); $table->decimal('admin_commission', 16, 2); $table->decimal('seller_earning', 16, 2); $table->timestamps(); });
         Schema::create('orders', function (Blueprint $table) { $table->id(); $table->integer('seller_id')->nullable(); $table->string('code'); $table->string('delivery_status')->nullable(); });
+        Schema::table('shops', fn (Blueprint $table) => $table->text('business_info')->nullable());
         Schema::create('products', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->integer('digital')->default(0); $table->integer('auction_product')->default(0); $table->integer('wholesale_product')->default(0); });
         Schema::create('order_details', function (Blueprint $table) { $table->id(); $table->integer('seller_id'); $table->string('payment_status'); $table->decimal('price', 16, 2); });
         foreach (['translations', 'app_translations'] as $name) Schema::create($name, function (Blueprint $table) { $table->id(); $table->string('lang'); $table->string('lang_key'); $table->text('lang_value'); $table->timestamps(); });
@@ -168,6 +169,7 @@ class SellerSettingsTest extends TestCase
 
     public function test_withdrawals_use_the_backend_minimum_and_reserve_pending_requests(): void
     {
+        DB::table('shops')->where('user_id', $this->seller->id)->update(['bank_acc_no' => '0123456789', 'bank_routing_no' => '058', 'bank_acc_name' => 'Verified Seller', 'business_info' => json_encode(['bank_verification' => ['account_number' => '0123456789', 'bank_code' => '058', 'account_name' => 'Verified Seller', 'verified_at' => now()->toISOString()]])]);
         $controller = new WithdrawRequestController;
         $controller->store($this->request(['amount' => 6000, 'message' => 'First request']));
         $this->assertSame(1, DB::table('seller_withdraw_requests')->count());

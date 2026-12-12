@@ -207,6 +207,7 @@ class MobileOpenApi
                     'email' => ['type' => 'string', 'description' => 'Email address, or phone number when login_by=phone.'],
                     'password' => ['type' => 'string', 'format' => 'password'],
                     'user_type' => ['type' => 'string', 'enum' => ['customer', 'seller', 'delivery_boy'], 'default' => 'customer'],
+                    'platform' => ['type' => 'string', 'enum' => ['stuqet', 'stufood'], 'description' => 'Optional seller destination. Cross-platform joins return a fresh email OTP challenge and then an onboarding-only session, not vendor dashboard access.'],
                     'temp_user_id' => ['type' => 'string', 'description' => 'Optional guest cart identifier.'],
                     'identity_matrix' => ['type' => 'string', 'description' => 'Legacy customer login field; send web for Stuqet web login.'],
                     'g-recaptcha-response' => ['type' => 'string', 'description' => 'Required when the relevant reCAPTCHA setting is enabled.'],
@@ -215,6 +216,15 @@ class MobileOpenApi
             ], 'example' => ['login_by' => 'email', 'email' => 'developer@example.com', 'password' => 'replace-with-test-account-password', 'user_type' => 'customer', 'identity_matrix' => 'web']]]];
             $operation['responses']['200'] = ['description' => 'Login result. On success, access_token is a Sanctum Bearer token. On failure, result is false and message describes the failure.', 'content' => ['application/json' => ['schema' => ['type' => 'object', 'properties' => ['result' => ['type' => 'boolean'], 'message' => (object) [], 'access_token' => ['type' => 'string'], 'token_type' => ['type' => 'string'], 'user' => ['type' => 'object', 'additionalProperties' => true]]]]]];
         }
+
+        if (str_starts_with($uri, '/api/v2/seller/platform/verification/')) {
+            $required = ['verification_token', 'platform'];
+            $properties = ['verification_token' => ['type' => 'string', 'minLength' => 64, 'maxLength' => 64], 'platform' => ['type' => 'string', 'enum' => ['stuqet', 'stufood']]];
+            if (str_ends_with($uri, '/confirm')) { $required[] = 'code'; $properties['code'] = ['type' => 'string', 'pattern' => '^[0-9]{6}$']; }
+            $operation['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => ['type' => 'object', 'required' => $required, 'properties' => $properties]]]];
+            $operation['description'] = 'Existing-credential platform join only. Tokens are separate from registration verification. Account-email OTPs are destination-bound, expire in ten minutes and allow five attempts; resend waits sixty seconds. Confirmation returns a one-hour onboarding-only Bearer token with onboarding_required=true. It does not create another shop or enable the destination dashboard.';
+        }
+        if ($uri === '/api/v2/seller/orders/update-delivery-status') $operation['description'] .= ' Food orders follow pending > confirmed > ready_to_deliver > picked_up > on_the_way > delivered. Any non-final food order may be cancelled with cancel_reason: item_unavailable, too_busy, closing_soon, cannot_deliver, combination or other; optional cancel_note is limited to 240 characters.';
 
         if ($uri === '/api/v2/auth/signup') {
             $properties = &$operation['requestBody']['content']['application/json']['schema']['properties'];
@@ -226,11 +236,11 @@ class MobileOpenApi
 
         if (in_array($uri, ['/api/v2/auth/password/forget_request', '/api/v2/auth/password/resend_code', '/api/v2/auth/password/confirm_reset'], true)) {
             $properties = &$operation['requestBody']['content']['application/json']['schema']['properties'];
-            $properties['user_type'] = ['type' => 'string', 'enum' => ['customer', 'seller'], 'description' => 'Send customer for the email-bound customer recovery flow.'];
-            $properties['email_or_phone'] = ['type' => 'string', 'description' => 'Required account email for customer recovery.'];
+            $properties['user_type'] = ['type' => 'string', 'enum' => ['customer', 'seller', 'delivery_boy'], 'description' => 'Send customer, seller or delivery_boy for the email-bound recovery flow.'];
+            $properties['email_or_phone'] = ['type' => 'string', 'description' => 'Required account email for role-bound customer, seller or rider recovery.'];
             if ($uri === '/api/v2/auth/password/confirm_reset') {
                 $properties['password_confirmation'] = ['type' => 'string', 'format' => 'password'];
-                $operation['description'] .= ' Customer recovery requires email_or_phone, user_type=customer, verification_code, password and password_confirmation. Customer codes expire after ten minutes, allow five attempts, and are single-use. Successful customer reset revokes existing API tokens.';
+                $operation['description'] .= ' Email recovery requires email_or_phone, user_type (customer, seller or delivery_boy), verification_code, password and password_confirmation (minimum eight characters). Codes are role/email-bound, expire after ten minutes, allow five attempts and are single-use. Successful reset revokes existing API tokens. Phone recovery is not supported.';
             } else {
                 $operation['description'] .= ' Customer recovery uses user_type=customer and email_or_phone, with send_code_by=email (request) or verify_by=email (resend). Customer requests have a sixty-second resend cooldown and return the same success message for unknown accounts.';
             }

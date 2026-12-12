@@ -397,6 +397,7 @@ class ProductService
             'attributes',
             'published',
         ))->toArray();
+        if ($sellerShop) unset($data['featured'], $data['todays_deal'], $data['approved']);
         $product->update($data);
 
         return $product;
@@ -463,14 +464,15 @@ class ProductService
 
         return [
             'short_description' => trim((string) ($foodMeta['short_description'] ?? '')),
+            'handling_tags' => array_values(array_unique(array_intersect($foodMeta['handling_tags'] ?? [], ['hot', 'cold', 'liquid', 'upright', 'fragile', 'heavy', 'bulky', 'dry']))),
             'ingredients' => trim((string) ($foodMeta['ingredients'] ?? '')),
             'availability_mode' => in_array(($foodMeta['availability_mode'] ?? 'always'), ['always', 'scheduled'], true)
-                ? $foodMeta['availability_mode']
+                ? ($foodMeta['availability_mode'] ?? 'always')
                 : 'always',
             'available_days' => $availableDays,
             'time_slots' => $timeSlots,
             'stock_mode' => in_array(($foodMeta['stock_mode'] ?? 'limited'), ['unlimited', 'limited'], true)
-                ? $foodMeta['stock_mode']
+                ? ($foodMeta['stock_mode'] ?? 'limited')
                 : 'limited',
             'sizes' => $sizes,
             'addons' => $addons,
@@ -480,13 +482,13 @@ class ProductService
                 ? (int) $foodMeta['prep_time_value']
                 : null,
             'prep_time_unit' => in_array(($foodMeta['prep_time_unit'] ?? 'minutes'), ['minutes', 'hours'], true)
-                ? $foodMeta['prep_time_unit']
+                ? ($foodMeta['prep_time_unit'] ?? 'minutes')
                 : 'minutes',
             'special_instructions' => trim((string) ($foodMeta['special_instructions'] ?? '')),
             'auto_time_based' => !empty($foodMeta['auto_time_based']) ? 1 : 0,
             'auto_stock_based' => !empty($foodMeta['auto_stock_based']) ? 1 : 0,
             'manual_override' => in_array(($foodMeta['manual_override'] ?? 'auto'), ['auto', 'available', 'sold_out'], true)
-                ? $foodMeta['manual_override']
+                ? ($foodMeta['manual_override'] ?? 'auto')
                 : 'auto',
         ];
     }

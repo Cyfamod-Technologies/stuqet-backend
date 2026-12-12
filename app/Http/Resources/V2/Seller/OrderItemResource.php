@@ -22,6 +22,8 @@ class OrderItemResource extends JsonResource
             'image' => $this->product?->thumbnail_img ? uploaded_asset($this->product->thumbnail_img) : null,
             'name' => optional($this->product)->name,
             'description' => $description,
+            'food_selection' => $this->food_selection,
+            'handling_tags' => $this->product?->food_meta['handling_tags'] ?? [],
             'delivery_status' => $this->delivery_status,
             'price' => format_price($this->price),
         ];

@@ -31,6 +31,7 @@ class SettingsController extends Controller
         if (isset($input['new_password']) && !Hash::check($input['current_password'], $user->password)) {
             throw ValidationException::withMessages(['current_password' => 'Your current password is incorrect.']);
         }
+        if (isset($input['phone'])) $input['phone'] = \App\Support\SellerPhone::normalize($input['phone']);
         return DB::transaction(function () use ($user, $input) {
             foreach (['name', 'phone'] as $field) if (array_key_exists($field, $input)) $user->$field = $input[$field];
             if (isset($input['new_password'])) $user->password = Hash::make($input['new_password']);
@@ -56,7 +57,7 @@ class SettingsController extends Controller
             'twitter' => 'sometimes|nullable|url|max:255', 'youtube' => 'sometimes|nullable|url|max:255', 'google' => 'sometimes|nullable|url|max:255',
             'cash_on_delivery_status' => 'sometimes|boolean', 'bank_payment_status' => 'sometimes|boolean',
             'bank_name' => 'sometimes|nullable|string|max:255', 'bank_acc_name' => 'sometimes|nullable|string|max:200',
-            'bank_acc_no' => 'sometimes|nullable|string|max:50', 'bank_routing_no' => 'sometimes|nullable|integer|min:0',
+            'bank_acc_no' => 'sometimes|nullable|string|max:50', 'bank_routing_no' => 'sometimes|nullable|string|regex:/^[0-9]{3,10}$/',
             'delivery_pickup_latitude' => 'sometimes|nullable|numeric|between:-90,90',
             'delivery_pickup_longitude' => 'sometimes|nullable|numeric|between:-180,180',
         ]);
@@ -68,6 +69,18 @@ class SettingsController extends Controller
                     throw ValidationException::withMessages([$field => 'Complete your bank details before enabling bank payment.']);
                 }
             }
+        }
+        // Verification is bound to the exact saved bank code and account number.
+        $bankChanged = collect(['bank_routing_no', 'bank_acc_no', 'bank_acc_name', 'bank_name'])->contains(fn ($field) => array_key_exists($field, $input) && (string) $input[$field] !== (string) $shop->$field);
+        if ($bankChanged) {
+            $code = (string) ($input['bank_routing_no'] ?? $shop->bank_routing_no);
+            $number = (string) ($input['bank_acc_no'] ?? $shop->bank_acc_no);
+            $request->validate(['bank_acc_no' => ['required', 'string', 'digits:10'], 'bank_routing_no' => ['required', 'string', 'regex:/^[0-9]{3,10}$/']]);
+            $resolved = app(\App\Services\SellerBankAccount::class)->resolve($code, $number);
+            $info = json_decode($shop->business_info ?? '{}', true) ?: [];
+            $info['bank_verification'] = ['bank_code' => $code, 'account_number' => $number, 'account_name' => $resolved['account_name'], 'verified_at' => now()->toISOString()];
+            $shop->business_info = json_encode($info);
+            $input['bank_acc_name'] = $resolved['account_name'];
         }
         foreach ($input as $field => $value) $shop->$field = $value;
         // Updating one card must not erase settings belonging to another card.

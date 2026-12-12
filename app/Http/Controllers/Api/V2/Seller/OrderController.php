@@ -54,13 +54,32 @@ class OrderController extends Controller
     {
         abort_unless($request->user()?->user_type === 'seller' && !$request->user()->banned, 403, 'An active seller account is required.');
         $allowed = $kind === 'delivery' ? 'pending,confirmed,ready_to_deliver,picked_up,on_the_way,delivered,cancelled' : 'paid,unpaid';
-        $input = $request->validate(['order_id' => 'required|integer', 'status' => 'required|in:'.$allowed]);
+        $input = $request->validate(['order_id' => 'required|integer', 'status' => 'required|in:'.$allowed, 'cancel_reason' => 'nullable|string|max:100', 'cancel_note' => 'nullable|string|max:240']);
         return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $kind, $input) {
             $order = Order::where('seller_id', $request->user()->id)->lockForUpdate()->findOrFail($input['order_id']);
             $field = $kind.'_status';
             if ($order->$field === $input['status']) return response()->json(['result' => true, 'message' => 'Status is already up to date']);
             if ($order->delivery_status === 'cancelled' || ($kind === 'delivery' && $order->delivery_status === 'delivered')) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This order is closed and cannot be changed.']);
+            }
+            $isFood = $order->orderDetails()->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists();
+            if ($kind === 'delivery' && $isFood) {
+                $graph = ['pending' => ['confirmed', 'cancelled'], 'confirmed' => ['ready_to_deliver', 'cancelled'], 'ready_to_deliver' => ['picked_up', 'cancelled'], 'picked_up' => ['on_the_way', 'cancelled'], 'on_the_way' => ['delivered', 'cancelled']];
+                if (!in_array($input['status'], $graph[$order->delivery_status] ?? [], true)) throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'Follow the food order status sequence. Only open food orders may be cancelled.']);
+                if ($input['status'] === 'cancelled') {
+                    $request->validate(['cancel_reason' => ['required', \Illuminate\Validation\Rule::in(['item_unavailable', 'too_busy', 'closing_soon', 'cannot_deliver', 'combination', 'other'])]]);
+                    $order->cancel_reason = trim($input['cancel_reason']).(!empty($input['cancel_note']) ? ': '.trim($input['cancel_note']) : '');
+                    $order->save();
+                    foreach ($order->orderDetails()->with('product')->get() as $detail) {
+                        $product = \App\Models\Product::lockForUpdate()->find($detail->product_id);
+                        if (!$product || $product->listing_type !== 'food') continue;
+                        if (($product->food_meta['stock_mode'] ?? 'limited') === 'limited') {
+                            $stock = $product->stocks()->orderBy('id')->lockForUpdate()->first();
+                            if ($stock) { $stock->qty += $detail->quantity; $stock->save(); }
+                        }
+                        $product->num_of_sale = max(0, (int) $product->num_of_sale - $detail->quantity); $product->save();
+                    }
+                }
             }
             $service = app(OrderService::class);
             if ($kind === 'delivery') $service->handle_delivery_status($request);

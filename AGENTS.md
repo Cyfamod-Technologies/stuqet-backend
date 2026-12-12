@@ -11,5 +11,6 @@ screens. Use isolated databases and fake mail for automated tests.
 
 The same person must be able to reuse their account credentials across both products.
 First onboarding to the other platform requires fresh account-email verification
-bound to that platform. This is a documented requirement; per-platform activation
-and existing-account linking are not yet implemented. Preserve this distinction.
+bound to that platform. Existing-account email proof and restricted onboarding
+sessions are implemented; complete destination-shop onboarding, multi-shop selection
+and full platform activation are not. Preserve this distinction and the original shop.

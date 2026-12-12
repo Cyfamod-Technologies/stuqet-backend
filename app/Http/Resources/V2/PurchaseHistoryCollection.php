@@ -45,6 +45,7 @@ class PurchaseHistoryCollection extends ResourceCollection
                     'payment_status' => $data->payment_status,
                     'payment_status_string' => ucwords(str_replace('_', ' ', translate($data->payment_status))),
                     'delivery_status' => $data->delivery_status,
+                    'cancel_reason' => $data->cancel_reason,
                     'delivery_status_string' => $data->delivery_status == translate('pending') ? translate("Order Placed") : ucwords(str_replace('_', ' ',  translate($data->delivery_status))),
                     'grand_total' => format_price(convert_price($data->grand_total)),
                     'plane_grand_total' => $data->grand_total,

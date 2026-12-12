@@ -24,6 +24,8 @@ class ConversationResource extends JsonResource
             'image' => $image,
             'name'  => $name,
             'title' => $this->title,
+            'is_seen' => (bool) $this->receiver_viewed,
+            'last_message_at' => $this->messages_max_created_at ?? $this->updated_at?->toISOString(),
         ];
     }
 }

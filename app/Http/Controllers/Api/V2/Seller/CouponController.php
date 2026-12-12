@@ -46,7 +46,7 @@ class CouponController extends Controller
      */
     public function edit($id)
     {
-        $coupon = Coupon::where('id', $id)->where('user_id', auth()->user()->id)->first();
+        $coupon = Coupon::where('id', $id)->where('user_id', auth()->user()->id)->firstOrFail();
         return new CouponResource($coupon);
     }
 
@@ -59,6 +59,7 @@ class CouponController extends Controller
      */
     public function update(CouponRequest $request, Coupon $coupon)
     {
+        abort_unless((int) $coupon->user_id === (int) auth()->id(), 404);
         $coupon->update($request->validated());
         return $this->success(translate('Coupon has been updated successfully'));
     }
@@ -71,7 +72,7 @@ class CouponController extends Controller
      */
     public function destroy($id)
     {
-        Coupon::where('id', '=', $id)->where('user_id', auth()->user()->id)->delete();
+        Coupon::where('id', $id)->where('user_id', auth()->id())->firstOrFail()->delete();
         return $this->success(translate('Coupon has been deleted successfully'));
     }
 

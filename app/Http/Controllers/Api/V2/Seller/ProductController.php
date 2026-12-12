@@ -57,7 +57,7 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         abort_unless($request->user()->user_type === 'seller', 403);
-        $filters = $request->validate(['listing_type' => 'nullable|in:product,food,service', 'search' => 'nullable|string|max:255']);
+        $filters = $request->validate(['listing_type' => 'nullable|in:product,food,service', 'search' => 'nullable|string|max:255', 'published' => 'nullable|boolean', 'availability' => 'nullable|in:sold_out,scheduled,always', 'per_page' => 'nullable|integer|between:1,50']);
         $products = Product::where('user_id', auth()->user()->id)->where('digital', 0)->where('auction_product', 0)->where('wholesale_product', 0)->orderBy('created_at', 'desc');
         $products->with('stocks');
         if (!empty($filters['listing_type'])) {
@@ -66,12 +66,30 @@ class ProductController extends Controller
         if (!empty($filters['search'])) {
             $products->where('name', 'like', '%'.$filters['search'].'%');
         }
-        $products = $products->paginate(10);
+        $counts = ['all' => (clone $products)->count(), 'published' => (clone $products)->where('published', 1)->count(), 'unpublished' => (clone $products)->where('published', 0)->count()];
+        $soldOutIds = [];
+        (clone $products)->where('listing_type', 'food')->reorder()->chunkById(200, function ($rows) use (&$soldOutIds) { foreach ($rows as $row) if ((app(\App\Support\FoodAvailability::class)->forProduct($row)['status'] ?? '') === 'sold_out') $soldOutIds[] = $row->id; });
+        $counts['sold_out'] = count($soldOutIds);
+        foreach (['scheduled', 'always'] as $state) $counts[$state] = (clone $products)->where('listing_type', 'food')->where('food_meta->availability_mode', $state)->count();
+        if (array_key_exists('published', $filters) && $filters['published'] !== null) $products->where('published', $filters['published']);
+        if (($filters['availability'] ?? null) === 'sold_out') $products->whereIn('id', $soldOutIds);
+        elseif (!empty($filters['availability'])) $products->where('listing_type', 'food')->where('food_meta->availability_mode', $filters['availability']);
+        $products = $products->paginate($filters['per_page'] ?? 10);
+        return (new ProductCollection($products))->additional(['filter_counts' => $counts]);
         return new ProductCollection($products);
     }
 
-    public function getCategory()
+    public function getCategory(Request $request)
     {
+        $request->validate(['listing_type' => 'nullable|in:food,product,service']);
+        if ($request->listing_type === 'food') {
+            $ids = \Illuminate\Support\Facades\DB::table('product_categories')->join('products', 'products.id', '=', 'product_categories.product_id')->where('products.listing_type', 'food')->pluck('product_categories.category_id')->all();
+            $all = Category::where('digital', 0)->get();
+            $keep = array_fill_keys($ids, true);
+            foreach ($ids as $id) { $node = $all->firstWhere('id', $id); $visited = []; while ($node && $node->parent_id && !isset($visited[$node->id])) { $visited[$node->id] = true; $keep[$node->parent_id] = true; $node = $all->firstWhere('id', $node->parent_id); } }
+            $tree = function ($parent) use (&$tree, $all, $keep) { return $all->where('parent_id', $parent)->filter(fn ($c) => isset($keep[$c->id]))->map(function ($c) use ($tree) { $children = $tree($c->id); $c->setRelation('childrenCategories', $children); $c->setRelation('categories', $children); return $c; })->values(); };
+            return CategoriesCollection::collection($tree(0));
+        }
         $categories = Category::where('parent_id', 0)
             ->where('digital', 0)
             ->with('childrenCategories')
@@ -117,7 +135,7 @@ class ProductController extends Controller
             return $this->failed(translate('Unauthenticated User.'));
         }
 
-        $request->merge(['added_by' => 'seller']);
+        $request->merge(['added_by' => 'seller', 'featured' => 0, 'todays_deal' => 0]);
         $product = $this->productService->store($request->except([
             '_token', 'sku', 'choice', 'tax_id', 'tax', 'tax_type', 'flash_deal_id', 'flash_discount', 'flash_discount_type'
         ]));
@@ -150,7 +168,7 @@ class ProductController extends Controller
             'lang', 'name', 'unit', 'description', 'product_id'
         ]));
 
-        return $this->success(translate('Product has been inserted successfully'));
+        return response()->json(['result' => true, 'message' => translate('Product has been inserted successfully'), 'data' => ['id' => $product->id, 'product' => $product->fresh()]], 201);
     }
 
     public function edit(Request $request, $id)
@@ -174,6 +192,8 @@ class ProductController extends Controller
     public function update(ApiSellerProductRequest $request, Product $product)
     {
         abort_unless((int) $product->user_id === (int) $request->user()->id, 404);
+        abort_unless(($product->listing_type ?: 'product') === ($request->user()->shop?->business_category ?: 'product'), 422, 'This listing does not belong to the shop business category.');
+        if ($product->listing_type !== 'food') {
         //Product
         $product = $this->productService->update($request->except([
             '_token', 'sku', 'choice', 'tax_id', 'tax', 'tax_type', 'flash_deal_id', 'flash_discount', 'flash_discount_type'
@@ -219,6 +239,33 @@ class ProductController extends Controller
         );
 
         return $this->success(translate('Product has been updated successfully'));
+        }
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $product) {
+            $product = Product::where('user_id', auth()->id())->lockForUpdate()->findOrFail($product->id);
+            $input = $request->validated();
+            $fields = collect($input)->only(['name', 'description', 'unit', 'unit_price', 'min_qty', 'discount', 'discount_type', 'category_id', 'thumbnail_img', 'photos', 'cash_on_delivery'])->all();
+            foreach (array_filter(array_merge([$input['thumbnail_img'] ?? null], explode(',', $input['photos'] ?? ''))) as $image) {
+                abort_unless(\App\Models\Upload::whereKey($image)->where('user_id', auth()->id())->where('type', 'image')->exists(), 422, 'Choose your own uploaded images.');
+            }
+            if (isset($input['food_meta'])) $fields['food_meta'] = $this->productService->normalizeFoodMeta($input['food_meta'], $product->listing_type);
+            // Admin-owned flags and approval are deliberately absent from the seller write set.
+            $product->fill($fields); $product->save();
+            if (array_key_exists('category_ids', $input)) $product->categories()->sync($input['category_ids']);
+            if ($request->has('tags')) {
+                $tags = $request->input('tags', []);
+                $decoded = isset($tags[0]) ? json_decode($tags[0], true) : [];
+                $product->tags = implode(',', is_array($decoded) ? array_column($decoded, 'value') : $tags); $product->save();
+            }
+            if (array_key_exists('current_stock', $input)) {
+                abort_if($product->stocks()->count() > 1, 422, 'Update variant stock through the variant editor.');
+                $stock = $product->stocks()->firstOrNew(['variant' => '']);
+                $stock->qty = $input['current_stock']; $stock->price = $product->unit_price; $stock->save();
+            } elseif (array_key_exists('unit_price', $input)) $product->stocks()->update(['price' => $product->unit_price]);
+            if (isset($input['food_meta']) && ($input['food_meta']['stock_mode'] ?? null) === 'unlimited') $product->stocks()->update(['qty' => 999999]);
+            $translated = collect($fields)->only(['name', 'unit', 'description'])->all();
+            if ($translated) ProductTranslation::updateOrCreate(['product_id' => $product->id, 'lang' => $request->input('lang', config('app.locale'))], $translated);
+            return response()->json(['result' => true, 'message' => 'Product has been updated successfully', 'data' => ['id' => $product->id]]);
+        });
     }
 
     public function change_status(Request $request)
@@ -266,7 +313,7 @@ class ProductController extends Controller
 
     public function duplicate($id)
     {
-        $product = Product::findOrFail($id);
+        $product = Product::where('user_id', auth()->id())->findOrFail($id);
 
         if (auth()->user()->id != $product->user_id) {
             return $this->failed(translate('This product is not yours'));
@@ -302,7 +349,7 @@ class ProductController extends Controller
 
     public function destroy($id)
     {
-        $product = Product::findOrFail($id);
+        $product = Product::where('user_id', auth()->id())->findOrFail($id);
 
         if (auth()->user()->id != $product->user_id) {
             return $this->failed(translate('This product is not yours'));
@@ -346,7 +393,7 @@ class ProductController extends Controller
             ->where('products.user_id', auth()->user()->id)
             ->select('reviews.id', 'reviews.rating', 'reviews.comment', 'reviews.status', 'reviews.updated_at', 'products.name as product_name', 'users.id as user_id', 'users.name', 'users.avatar')
             ->distinct()
-            ->paginate(1);
+            ->paginate(10);
 
         return new ProductReviewCollection($reviews);
     }

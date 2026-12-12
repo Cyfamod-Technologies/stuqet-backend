@@ -11,10 +11,13 @@ class ApiSellerProductRequest extends ProductRequest
 
     protected function prepareForValidation()
     {
+        $this->merge(['listing_type' => $this->input('listing_type') ?: $this->user()?->shop?->business_category ?: 'product']);
         $type = $this->input('listing_type') ?: $this->user()?->shop?->business_category;
         if ($type !== 'food') {
             return;
         }
+
+        if ($this->route('product') && !$this->has('food_meta')) return;
 
         // The shared web service expects Tagify input. Mobile clients send strings.
         $tags = $this->input('tags') ?? [];
@@ -23,10 +26,8 @@ class ApiSellerProductRequest extends ProductRequest
         }
         $this->merge([
             'listing_type' => 'food',
-            'unit' => $this->input('unit', 'portion'),
-            'min_qty' => $this->input('min_qty', 1),
-            'button' => $this->input('button', 'publish'),
-            'tags' => $tags,
+            ...(!$this->route('product') ? ['unit' => $this->input('unit', 'portion'), 'min_qty' => $this->input('min_qty', 1), 'button' => $this->input('button', 'publish')] : []),
+            ...($this->has('tags') || !$this->route('product') ? ['tags' => $tags] : []),
         ]);
         if ($this->input('food_meta.stock_mode') === 'unlimited') {
             // Ignore stale quantity controls when switching away from limited stock.
@@ -37,6 +38,7 @@ class ApiSellerProductRequest extends ProductRequest
     public function rules()
     {
         $rules = parent::rules();
+        $rules['listing_type'] = ['required', \Illuminate\Validation\Rule::in([$this->user()?->shop?->business_category ?: 'product'])];
         if ($this->input('listing_type') === 'food') {
             $rules['unit_price'] = 'required|numeric|gt:0';
             $rules['category_ids'] = 'required|array|min:1';
@@ -46,6 +48,21 @@ class ApiSellerProductRequest extends ProductRequest
             $rules['food_meta.time_slots.*.start'] = 'required|date_format:H:i';
             $rules['food_meta.time_slots.*.end'] = 'required|date_format:H:i';
         }
+        if ($this->route('product') && $this->input('listing_type') === 'food') {
+            foreach (['name', 'category_ids', 'unit_price'] as $field) $rules[$field] = 'sometimes|'.$rules[$field];
+            $rules['category_id'] = ['sometimes', 'integer', 'exists:categories,id'];
+            if (!$this->has('food_meta')) foreach (array_keys($rules) as $field) if ($field === 'food_meta' || str_starts_with($field, 'food_meta.')) unset($rules[$field]);
+            if (!$this->has('current_stock')) {
+                unset($rules['current_stock']);
+                $product = $this->route('product');
+                if ($product instanceof \App\Models\Product && $this->input('food_meta.stock_mode') === 'limited' && ($product->food_meta['stock_mode'] ?? 'limited') !== 'limited') $rules['current_stock'] = 'required|integer|min:0';
+            }
+        }
+        $rules['discount_type'] = 'sometimes|in:amount,percent';
+        $rules['description'] = 'sometimes|nullable|string|max:20000';
+        $rules['thumbnail_img'] = 'sometimes|nullable|integer';
+        $rules['photos'] = ['sometimes', 'nullable', 'regex:/^\\d+(,\\d+)*$/'];
+        $rules['cash_on_delivery'] = 'sometimes|boolean';
         return $rules;
     }
 }

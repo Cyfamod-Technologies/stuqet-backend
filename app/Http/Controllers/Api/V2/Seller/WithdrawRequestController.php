@@ -36,6 +36,7 @@ class WithdrawRequestController extends Controller
         $input = $request->validate(['amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'min:'.$minimum], 'message' => 'nullable|string|max:240']);
         return \Illuminate\Support\Facades\DB::transaction(function () use ($user, $input) {
             $shop = \App\Models\Shop::where('user_id', $user->id)->lockForUpdate()->firstOrFail();
+            if (!\App\Support\VerifiedSellerBank::check($shop)) throw \Illuminate\Validation\ValidationException::withMessages(['bank_acc_no' => 'Verify your bank details in shop settings before requesting a withdrawal.']);
             $reserved = SellerWithdrawRequest::where('user_id', $user->id)->where('status', 0)->sum('amount');
             $available = max(0, round($shop->admin_to_pay - $reserved, 2));
             if ($input['amount'] > $available) {

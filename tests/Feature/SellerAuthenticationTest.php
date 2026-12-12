@@ -289,14 +289,132 @@ class SellerAuthenticationTest extends TestCase
         ]);
         $controller = new PasswordResetController;
         $payload = ['user_type' => 'seller', 'verification_code' => '123456', 'password' => 'Changed123!', 'password_confirmation' => 'Changed123!'];
-        $wrong = $controller->confirmReset(Request::create('/', 'POST', $payload + ['email_or_phone' => 'customer@example.test']));
-        $this->assertFalse($wrong->getData(true)['result']);
+        \Illuminate\Support\Facades\Cache::flush();
+        $seller = User::where('user_type', 'seller')->first();
+        app(\App\Services\CustomerPasswordReset::class)->send($seller->email, 'seller');
+        $code = null;
+        Notification::assertSentTo($seller, \App\Notifications\AppEmailVerificationNotification::class, function ($notification) use (&$code) { $code = (new \ReflectionProperty($notification, 'code'))->getValue($notification); return true; });
+        $payload['verification_code'] = $code;
+        try { $controller->confirmReset(Request::create('/', 'POST', $payload + ['email_or_phone' => 'customer@example.test'])); $this->fail('Wrong identity accepted'); }
+        catch (ValidationException $error) { $this->assertArrayHasKey('verification_code', $error->errors()); }
         $success = $controller->confirmReset(Request::create('/', 'POST', $payload + ['email_or_phone' => 'seller@example.test']));
         $this->assertTrue($success->getData(true)['result']);
-        $seller = DB::table('users')->where('user_type', 'seller')->first();
-        $this->assertTrue(Hash::check('Changed123!', $seller->password));
-        $this->assertNull($seller->verification_code);
+        $this->assertTrue(Hash::check('Changed123!', $seller->fresh()->password));
+        $this->assertSame('123456', $seller->fresh()->verification_code);
         $this->assertSame($password, DB::table('users')->where('user_type', 'customer')->value('password'));
-        $this->assertFalse($controller->confirmReset(Request::create('/', 'POST', $payload + ['email_or_phone' => 'seller@example.test']))->getData(true)['result']);
+        $this->expectException(ValidationException::class);
+        $controller->confirmReset(Request::create('/', 'POST', $payload + ['email_or_phone' => 'seller@example.test']));
+    }
+
+    private function platformSeller(string $category = 'product'): User
+    {
+        \Illuminate\Support\Facades\Cache::flush();
+        config(['app.system_key' => 'platform-test']);
+        $this->withHeader('System-Key', 'platform-test');
+        (require database_path('migrations/2026_12_12_000003_create_seller_platform_verifications_table.php'))->up();
+        $user = new User;
+        $user->name = 'Existing Vendor'; $user->email = 'existing@example.test'; $user->user_type = 'seller';
+        $user->password = Hash::make('Password123!'); $user->email_verified_at = now(); $user->save();
+        DB::table('shops')->insert(['user_id' => $user->id, 'name' => 'Original shop', 'business_category' => $category, 'student_status' => 'non_student', 'registration_approval' => 1]);
+        return $user;
+    }
+
+    private function platformLogin(string $platform = 'stufood')
+    {
+        return $this->postJson('/api/v2/auth/login', ['email' => 'existing@example.test', 'password' => 'Password123!', 'login_by' => 'email', 'user_type' => 'seller', 'platform' => $platform]);
+    }
+
+    private function platformCode(): string
+    {
+        return Notification::sent(new AnonymousNotifiable, SellerRegistrationCode::class)->last()->code;
+    }
+
+    public function test_existing_account_platform_join_requires_fresh_otp_and_returns_only_an_onboarding_session(): void
+    {
+        $user = $this->platformSeller(); $verifiedAt = DB::table('users')->where('id', $user->id)->value('email_verified_at');
+        $originalToken = $user->createToken('Original Stuqet access')->plainTextToken;
+        $challenge = $this->platformLogin()->assertStatus(202)->assertJsonPath('code', 'platform_verification_required')->assertJsonMissingPath('access_token')->json();
+        $this->assertEquals(1, DB::table('users')->count());
+        $confirmed = $this->postJson('/api/v2/seller/platform/verification/confirm', ['verification_token' => $challenge['verification_token'], 'platform' => 'stufood', 'code' => $this->platformCode()])->assertOk()->assertJsonPath('onboarding_required', true)->assertJsonPath('user.id', $user->id)->json();
+        $this->assertSame($verifiedAt, DB::table('users')->where('id', $user->id)->value('email_verified_at'));
+        $this->assertEquals(1, DB::table('shops')->count()); $this->assertSame('product', DB::table('shops')->value('business_category'));
+        $this->assertEquals(1, DB::table('seller_platform_verifications')->where('platform', 'stufood')->count());
+        $this->assertNotNull(\Laravel\Sanctum\PersonalAccessToken::findToken($originalToken));
+        $this->withToken($confirmed['access_token'])->getJson('/api/v2/seller/platform/onboarding-status')->assertOk()->assertJsonPath('business_category', 'food')->assertJsonPath('onboarding_required', true);
+        $this->getJson('/api/v2/auth/user')->assertOk()->assertJsonPath('onboarding_required', true)->assertJsonPath('platform', 'stufood');
+        foreach (['/api/v2/seller/shop/info', '/api/v2/seller/orders', '/api/v2/seller/conversations', '/api/v2/user/shipping/address'] as $path) $this->getJson($path)->assertForbidden()->assertJsonPath('code', 'platform_onboarding_required');
+        $this->postJson('/api/v2/seller/products/add', ['listing_type' => 'food'])->assertForbidden();
+        $this->getJson('/api/v2/auth/logout')->assertOk();
+        $this->assertNull(\Laravel\Sanctum\PersonalAccessToken::findToken($confirmed['access_token']));
+        $this->withToken($originalToken)->getJson('/api/v2/auth/user')->assertOk()->assertJsonMissingPath('onboarding_required');
+    }
+
+    public function test_platform_codes_cannot_be_used_for_another_platform_registration_or_replayed(): void
+    {
+        $this->platformSeller();
+        $challenge = $this->platformLogin()->assertStatus(202)->json(); $code = $this->platformCode();
+        $body = ['verification_token' => $challenge['verification_token'], 'platform' => 'stufood', 'code' => $code];
+        $this->postJson('/api/v2/seller/platform/verification/confirm', array_replace($body, ['platform' => 'stuqet']))->assertUnprocessable();
+        $this->postJson('/api/v2/seller/registration/verification/confirm', $body + ['purpose' => 'account'])->assertUnprocessable();
+        $this->postJson('/api/v2/seller/platform/verification/confirm', $body)->assertOk();
+        $this->postJson('/api/v2/seller/platform/verification/confirm', $body)->assertUnprocessable();
+        $this->platformLogin()->assertOk()->assertJsonPath('onboarding_required', true);
+        $this->assertCount(1, Notification::sent(new AnonymousNotifiable, SellerRegistrationCode::class));
+    }
+
+    public function test_platform_join_resend_expiry_attempt_limits_and_email_change(): void
+    {
+        $user = $this->platformSeller();
+        $challenge = $this->platformLogin()->json(); $oldCode = $this->platformCode();
+        $body = ['verification_token' => $challenge['verification_token'], 'platform' => 'stufood'];
+        $this->postJson('/api/v2/seller/platform/verification/resend', $body)->assertUnprocessable();
+        $this->travel(61)->seconds();
+        $this->postJson('/api/v2/seller/platform/verification/resend', $body)->assertOk();
+        $code = $this->platformCode();
+        if ($code !== $oldCode) $this->postJson('/api/v2/seller/platform/verification/confirm', $body + ['code' => $oldCode])->assertUnprocessable();
+        for ($i = 0; $i < 5; $i++) $this->postJson('/api/v2/seller/platform/verification/confirm', $body + ['code' => '000000'])->assertUnprocessable();
+        $this->postJson('/api/v2/seller/platform/verification/confirm', $body + ['code' => $code])->assertUnprocessable();
+        $new = $this->platformLogin()->assertStatus(202)->json(); $code = $this->platformCode();
+        $user->email = 'changed@example.test'; $user->save();
+        $this->postJson('/api/v2/seller/platform/verification/confirm', ['verification_token' => $new['verification_token'], 'platform' => 'stufood', 'code' => $code])->assertUnprocessable();
+        $this->assertEquals(0, DB::table('seller_platform_verifications')->count());
+        $this->travelBack();
+    }
+
+    public function test_reverse_join_also_verifies_and_same_platform_login_keeps_existing_access(): void
+    {
+        $user = $this->platformSeller('food');
+        $this->platformLogin('stufood')->assertOk()->assertJsonMissingPath('onboarding_required');
+        $challenge = $this->platformLogin('stuqet')->assertStatus(202)->json();
+        $this->postJson('/api/v2/seller/platform/verification/confirm', ['verification_token' => $challenge['verification_token'], 'platform' => 'stuqet', 'code' => $this->platformCode()])->assertOk()->assertJsonPath('onboarding_required', true)->assertJsonPath('platform', 'stuqet');
+        $this->assertSame('food', DB::table('shops')->value('business_category'));
+        $this->assertEquals(1, DB::table('users')->count());
+    }
+
+    public function test_platform_join_never_starts_without_valid_existing_credentials_and_expired_codes_fail(): void
+    {
+        $this->platformSeller();
+        $this->postJson('/api/v2/auth/login', ['email' => 'existing@example.test', 'password' => 'WrongPassword!', 'login_by' => 'email', 'user_type' => 'seller', 'platform' => 'stufood'])->assertUnauthorized();
+        Notification::assertNothingSent();
+        $challenge = $this->platformLogin()->json(); $code = $this->platformCode();
+        $this->travel(11)->minutes();
+        $this->postJson('/api/v2/seller/platform/verification/confirm', ['verification_token' => $challenge['verification_token'], 'platform' => 'stufood', 'code' => $code])->assertUnprocessable();
+        $this->assertEquals(0, DB::table('seller_platform_verifications')->count());
+        $this->travelBack();
+    }
+
+    public function test_platform_join_rejects_banned_accounts_and_new_sessions_expire(): void
+    {
+        $user = $this->platformSeller();
+        $challenge = $this->platformLogin()->json(); $code = $this->platformCode();
+        $user->banned = true; $user->save();
+        $body = ['verification_token' => $challenge['verification_token'], 'platform' => 'stufood', 'code' => $code];
+        $this->postJson('/api/v2/seller/platform/verification/confirm', $body)->assertForbidden();
+        $this->assertEquals(0, DB::table('seller_platform_verifications')->count());
+        $user->banned = false; $user->save();
+        $token = $this->postJson('/api/v2/seller/platform/verification/confirm', $body)->assertOk()->json('access_token');
+        $this->travel(61)->minutes();
+        $this->withToken($token)->getJson('/api/v2/seller/platform/onboarding-status')->assertUnauthorized();
+        $this->travelBack();
     }
 }

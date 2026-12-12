@@ -25,7 +25,7 @@ class OrderCollection extends ResourceCollection
                     'total'             => format_price($data->grand_total),
                     'order_date'        => date('d-m-Y', strtotime($data->created_at)),
                     'payment_status'    => $data->payment_status,
-                    'delivery_status'   =>  join(" ", explode('_', $data->delivery_status)),
+                    'delivery_status'   =>  $data->delivery_status,
                 ];
             })
         ];
