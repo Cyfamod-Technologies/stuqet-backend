@@ -11,20 +11,20 @@ use Illuminate\Validation\ValidationException;
 
 class CustomerPasswordReset
 {
-    private function key(string $email): string
+    private function key(string $email, string $role): string
     {
-        return 'customer-password-reset:'.hash('sha256', strtolower(trim($email)));
+        return 'customer-password-reset:'.$role.':'.hash('sha256', strtolower(trim($email)));
     }
 
-    public function send(string $email): void
+    public function send(string $email, string $role = 'customer'): void
     {
         $email = strtolower(trim($email));
-        $key = $this->key($email);
+        $key = $this->key($email, $role);
         if (RateLimiter::tooManyAttempts($key.':send', 1)) {
             throw ValidationException::withMessages(['email_or_phone' => 'Please wait one minute before requesting another code.']);
         }
         RateLimiter::hit($key.':send', 60);
-        $user = User::where('email', $email)->where('user_type', 'customer')->where('banned', 0)->first();
+        $user = User::where('email', $email)->where('user_type', $role)->where('banned', 0)->first();
         if (!$user) {
             return;
         }
@@ -36,11 +36,11 @@ class CustomerPasswordReset
         RateLimiter::clear($key.':attempts');
     }
 
-    public function reset(string $email, string $code, string $password): void
+    public function reset(string $email, string $code, string $password, string $role = 'customer'): void
     {
         $email = strtolower(trim($email));
-        $key = $this->key($email);
-        Cache::lock($key.':lock', 10)->block(5, function () use ($email, $code, $password, $key) {
+        $key = $this->key($email, $role);
+        Cache::lock($key.':lock', 10)->block(5, function () use ($email, $code, $password, $key, $role) {
             $challenge = Cache::get($key);
             if (!$challenge || RateLimiter::tooManyAttempts($key.':attempts', 5)) {
                 throw ValidationException::withMessages(['verification_code' => 'The reset code is invalid or expired. Request a new code.']);
@@ -50,7 +50,7 @@ class CustomerPasswordReset
                 throw ValidationException::withMessages(['verification_code' => 'The reset code is invalid or expired. Request a new code.']);
             }
             $user = User::whereKey($challenge['user_id'])->where('email', $email)
-                ->where('user_type', 'customer')->where('banned', 0)->first();
+                ->where('user_type', $role)->where('banned', 0)->first();
             if (!$user) {
                 throw ValidationException::withMessages(['verification_code' => 'The reset code is invalid or expired.']);
             }

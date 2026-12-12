@@ -9,6 +9,6 @@ class BusinessSettingController extends Controller
 {
     public function index()
     {
-        return new BusinessSettingCollection(BusinessSetting::all());
+        return new BusinessSettingCollection(BusinessSetting::whereIn('type', \App\Support\PublicSettings::KEYS)->get());
     }
 }

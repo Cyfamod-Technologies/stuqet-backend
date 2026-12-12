@@ -193,20 +193,13 @@ class AuthController extends Controller
                 })
                 ->first();
         } else {
-            $user = User::whereIn('user_type', ['customer'])
+            $user = User::whereIn('user_type', $request->filled('user_type') ? ['customer'] : ['customer', 'delivery_boy'])
                 ->where(function ($query) use ($req_email) {
                     $query->where('email', $req_email)
                         ->orWhere('phone', $req_email);
                 })
                 ->first();
         }
-        // if (!$delivery_boy_condition) {
-        if (!$delivery_boy_condition && !$seller_condition) {
-            if (\App\Utility\PayhereUtility::create_wallet_reference($request->identity_matrix) == false) {
-                return response()->json(['result' => false, 'message' => 'Identity matrix error', 'user' => null], 401);
-            }
-        }
-
         if ($user != null) {
             if (!$user->banned) {
                 if (Hash::check($request->password, $user->password)) {
@@ -241,6 +234,9 @@ class AuthController extends Controller
         $user = $request->user();
         $data = $user->makeHidden(['verification_code'])->toArray();
         $data['email_verified'] = $user->email_verified_at !== null;
+        $school = $user->school_id ? \App\Models\School::find($user->school_id) : null;
+        $data['school'] = $school ? ['id' => $school->id, 'name' => $school->name, 'code' => $school->code] : null;
+        $data['interests'] = $user->food_interests ?? [];
         $data['avatar_url'] = $user->avatar_original ? uploaded_asset($user->avatar_original) : $user->avatar;
         return response()->json($data);
     }

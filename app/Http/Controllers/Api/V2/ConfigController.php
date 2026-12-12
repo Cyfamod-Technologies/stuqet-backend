@@ -26,7 +26,7 @@ class ConfigController extends Controller
 
     public function business_settings(Request $request)
     {
-        $business_settings = BusinessSetting::whereIn('type', explode(',', $request->keys))->get()->toArray();
+        $business_settings = BusinessSetting::whereIn('type', array_intersect(explode(',', (string) $request->keys), \App\Support\PublicSettings::KEYS))->get()->toArray();
         
         // $language_object = new stdClass();
         // $language_object->id = -123123;

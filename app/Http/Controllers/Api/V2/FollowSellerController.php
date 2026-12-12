@@ -16,7 +16,7 @@ class FollowSellerController extends Controller
     public function index()
     {
         $followed_sellers = FollowSeller::query()
-            ->with('shop')->whereHas('shop')
+            ->with('shop.school')->whereHas('shop', function ($query) { if (request('business_category') === 'food') $query->where('business_category', 'food'); })
             ->where('user_id', auth()->user()->id)
             ->orderBy('shop_id', 'asc')
             ->paginate(10);
@@ -30,6 +30,11 @@ class FollowSellerController extends Controller
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
+    public function toggle($id)
+    {
+        return FollowSeller::where('user_id', auth()->id())->where('shop_id', $id)->exists() ? $this->remove($id) : $this->store($id);
+    }
+
     public function store($shop_id)
     {
         $shop = \App\Models\Shop::findOrFail($shop_id);

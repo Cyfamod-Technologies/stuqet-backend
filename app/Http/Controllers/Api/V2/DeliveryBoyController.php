@@ -20,6 +20,16 @@ use App\Utility\SmsUtility;
 class DeliveryBoyController extends Controller
 {
 
+    private function riderId(): int
+    {
+        abort_unless(auth()->user()?->user_type === 'delivery_boy' && !auth()->user()->banned, 403);
+        return auth()->id();
+    }
+    private function ownedOrder($id)
+    {
+        return Order::where('assign_delivery_boy', $this->riderId())->findOrFail($id);
+    }
+
     /**
      * Show the list of assigned delivery by the admin.
      *
@@ -29,6 +39,7 @@ class DeliveryBoyController extends Controller
 
     public function dashboard_summary($id)
     {
+        $id = $this->riderId();
         $order_query = Order::query();
         $order_query->where('assign_delivery_boy', $id);
 
@@ -50,6 +61,7 @@ class DeliveryBoyController extends Controller
 
     public function assigned_delivery($id)
     {
+        $id = $this->riderId();
 
         $order_query = Order::query();
         $order_query->where('assign_delivery_boy', $id);
@@ -74,6 +86,7 @@ class DeliveryBoyController extends Controller
      */
     public function picked_up_delivery($id)
     {
+        $id = $this->riderId();
         $order_query = Order::query();
         $order_query->where('delivery_status', 'picked_up');
         $order_query->where('cancel_request', '0');
@@ -89,6 +102,7 @@ class DeliveryBoyController extends Controller
      */
     public function on_the_way_delivery($id)
     {
+        $id = $this->riderId();
         $order_query = Order::query();
         $order_query->where('delivery_status', 'on_the_way');
         $order_query->where('cancel_request', '0');
@@ -104,6 +118,7 @@ class DeliveryBoyController extends Controller
      */
     public function completed_delivery($id)
     {
+        $id = $this->riderId();
         $order_query = Order::query();
         $order_query->where('delivery_status', 'delivered');
 
@@ -143,6 +158,7 @@ class DeliveryBoyController extends Controller
      */
     public function pending_delivery($id)
     {
+        $id = $this->riderId();
         $order_query = Order::query();
         $order_query->where('delivery_status', '!=', 'delivered');
         $order_query->where('delivery_status', '!=', 'cancelled');
@@ -159,6 +175,7 @@ class DeliveryBoyController extends Controller
      */
     public function cancelled_delivery($id)
     {
+        $id = $this->riderId();
         $order_query = Order::query();
         $order_query->where('delivery_status', 'cancelled');
 
@@ -198,6 +215,7 @@ class DeliveryBoyController extends Controller
      */
     public function collection($id)
     {
+        $id = $this->riderId();
         $collection_query = DeliveryHistory::query();
         $collection_query->where('delivery_status', 'delivered');
         $collection_query->where('payment_type', 'cash_on_delivery');
@@ -207,6 +225,7 @@ class DeliveryBoyController extends Controller
 
     public function earning($id)
     {
+        $id = $this->riderId();
         $collection_query = DeliveryHistory::query();
         $collection_query->where('delivery_status', 'delivered');
 
@@ -215,6 +234,7 @@ class DeliveryBoyController extends Controller
 
     public function collection_summary($id)
     {
+        $id = $this->riderId();
         $collection_query = DeliveryHistory::query();
         $collection_query->where('delivery_status', 'delivered');
         $collection_query->where('payment_type', 'cash_on_delivery');
@@ -250,6 +270,7 @@ class DeliveryBoyController extends Controller
 
     public function earning_summary($id)
     {
+        $id = $this->riderId();
         $collection_query = DeliveryHistory::query();
         $collection_query->where('delivery_status', 'delivered');
 
@@ -287,7 +308,12 @@ class DeliveryBoyController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function change_delivery_status(Request $request) {
-        $order = Order::find($request->order_id);
+        $request->validate(['order_id' => 'required|integer', 'status' => 'required|in:picked_up,on_the_way,delivered']);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
+        $order = Order::where('assign_delivery_boy', $this->riderId())->lockForUpdate()->findOrFail($request->order_id);
+        $request->merge(['delivery_boy_id' => $this->riderId()]);
+        if ($order->delivery_status === $request->status) return response()->json(['result' => true]);
+        abort_if(in_array($order->delivery_status, ['delivered', 'cancelled'], true), 422, 'This order is final.');
         $order->delivery_viewed = '0';
         $order->delivery_status = $request->status;
         $order->save();
@@ -320,7 +346,7 @@ class DeliveryBoyController extends Controller
                     }
                 }
             }
-            $delivery_boy = DeliveryBoy::where('user_id', $request->delivery_boy_id)->first();
+            $delivery_boy = DeliveryBoy::where('user_id', $request->delivery_boy_id)->lockForUpdate()->firstOrFail();
 
             if (get_setting('delivery_boy_payment_type') == 'commission') {
                 $delivery_history->earning = get_setting('delivery_boy_commission');
@@ -357,11 +383,12 @@ class DeliveryBoyController extends Controller
             'result' => true,
             'message' => translate('Delivery status changed to ').ucwords(str_replace('_',' ',$request->status))
         ]);
+        });
     }
 
     public function cancel_request($id)
     {
-        $order =  Order::find($id);
+        $order = $this->ownedOrder($id);
 
         $order->cancel_request = 1;
         $order->cancel_request_at = date('Y-m-d H:i:s');
@@ -375,13 +402,13 @@ class DeliveryBoyController extends Controller
 
     public function details($id)
     {
-        $order_detail = Order::where('id', $id)->where('assign_delivery_boy', auth()->user()->id)->get();
+        $order_detail = collect([$this->ownedOrder($id)]);
         return new PurchaseHistoryCollection($order_detail);
     }
 
     public function items($id)
     {
-        $order_id = Order::select('id')->where('id', $id)->where('assign_delivery_boy', auth()->user()->id)->first();
+        $order_id = $this->ownedOrder($id);
         $order_query = OrderDetail::where('order_id', $order_id->id);
         return new PurchaseHistoryItemsCollection($order_query->get());
     }

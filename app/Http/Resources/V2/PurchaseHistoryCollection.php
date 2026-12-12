@@ -18,6 +18,15 @@ class PurchaseHistoryCollection extends ResourceCollection
 
                 return [
                     'id' => $data->id,
+                    'shop' => $data->shop ? ['id' => $data->shop->id, 'slug' => $data->shop->slug, 'name' => $data->shop->name, 'logo' => uploaded_asset($data->shop->logo), 'phone' => $data->shop->phone] : null,
+                    'delivery_option' => $data->delivery_option,
+                    'placed_at' => $data->created_at?->toISOString(),
+                    'timeline' => $data->status_history ?? [],
+                    'total_value' => (float) $data->grand_total,
+                    'subtotal_value' => (float) $data->orderDetails->sum('price'),
+                    'tax_value' => (float) $data->orderDetails->sum('tax'),
+                    'shipping_cost_value' => (float) $data->orderDetails->sum('shipping_cost'),
+                    'discount_value' => (float) $data->coupon_discount,
                     'shop_name' => $data->shop?->name ?? config('app.name'),
                     'shop_slug' => $data->shop?->slug,
                     'shop_logo' => $data->shop ? uploaded_asset($data->shop->logo) : null,

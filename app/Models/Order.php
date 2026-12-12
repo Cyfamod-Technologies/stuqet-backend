@@ -8,6 +8,18 @@ use App\Traits\PreventDemoModeChanges;
 class Order extends Model
 {
     use PreventDemoModeChanges;
+    protected $casts = ['status_history' => 'array'];
+    protected static function booted(): void
+    {
+        static::updating(function ($order) {
+            if ($order->isDirty('delivery_status') && \Illuminate\Support\Facades\Schema::hasColumn('orders', 'status_history')) {
+                $history = $order->status_history ?? [];
+                $history[] = ['status' => $order->delivery_status, 'label' => ucfirst(str_replace('_', ' ', $order->delivery_status)), 'at' => now()->toISOString()];
+                $order->status_history = $history;
+            }
+        });
+    }
+
     public function orderDetails()
     {
         return $this->hasMany(OrderDetail::class);

@@ -12,7 +12,18 @@ class WishlistController extends Controller
 
     public function index()
     {
-        return new WishlistCollection(get_wishlists()->with(['product.stocks', 'product.user.shop.school', 'product.reviews'])->whereHas('product')->get());
+        $query = get_wishlists()->with(['product.stocks', 'product.user.shop.school', 'product.reviews'])->whereHas('product');
+        if (request('listing_type') === 'food') $query->whereHas('product', fn ($q) => $q->where('listing_type', 'food'));
+        return new WishlistCollection(request()->has('per_page') || request('listing_type') === 'food' ? $query->paginate(min(50, max(1, (int) request('per_page', 20)))) : $query->get());
+    }
+
+    public function toggle($id)
+    {
+        $product = Product::findOrFail($id);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($product) {
+            \App\Models\User::whereKey(auth()->id())->lockForUpdate()->firstOrFail();
+            return Wishlist::where('user_id', auth()->id())->where('product_id', $product->id)->exists() ? $this->remove($product->slug) : $this->add($product->slug);
+        });
     }
 
     public function add($slug)

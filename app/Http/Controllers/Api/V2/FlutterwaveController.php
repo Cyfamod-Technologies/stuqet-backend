@@ -15,6 +15,7 @@ class FlutterwaveController extends Controller
 
     public function getUrl(Request $request)
     {
+        abort(410, 'Use the authenticated, server-verified Paystack payment flow.');
         $payment_type = $request->payment_type;
         $user_id = $request->user_id;
 
@@ -83,6 +84,7 @@ class FlutterwaveController extends Controller
 
     public function callback(Request $request)
     {
+        abort(410, 'This legacy payment callback has been disabled.');
         $status = $request->status;
 
         //if payment is successful

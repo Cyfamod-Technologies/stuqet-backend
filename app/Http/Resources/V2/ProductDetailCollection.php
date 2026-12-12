@@ -76,7 +76,7 @@ class ProductDetailCollection extends ResourceCollection
                 if (addon_is_activated('wholesale')) {
                     $whole_sale =  ProductWholesaleResource::collection($data->stocks->first()->wholesalePrices);
                 }
-                return [
+                return array_merge(\App\Support\PublicProductQuery::summary($data), [
                     'id' => (int)$data->id,
                     'name' => $data->getTranslation('name'),
                     'added_by' => $data->added_by,
@@ -100,7 +100,7 @@ class ProductDetailCollection extends ResourceCollection
                     'main_price' => home_discounted_base_price($data),
                     'calculable_price' => $calculable_price,
                     'currency_symbol' => currency_symbol(),
-                    'current_stock' => (int)$data->stocks->first()->qty,
+                    'current_stock' => (int)($data->stocks->first()?->qty ?? 0),
                     'unit' => $data->unit ?? "",
                     'rating' => (float)$data->rating,
                     'rating_count' => (int)Review::where(['product_id' => $data->id])->count(),
@@ -114,7 +114,7 @@ class ProductDetailCollection extends ResourceCollection
                     'est_shipping_time' => (int)$data->est_shipping_days,
                     'videos' => $videos,
 
-                ];
+                ]);
             })
         ];
     }

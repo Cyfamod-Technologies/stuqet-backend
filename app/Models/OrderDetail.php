@@ -8,6 +8,7 @@ use App\Traits\PreventDemoModeChanges;
 class OrderDetail extends Model
 {
     use PreventDemoModeChanges;
+    protected $casts = ['food_selection' => 'array'];
 
     public function order()
     {

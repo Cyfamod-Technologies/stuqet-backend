@@ -41,6 +41,11 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
     Route::get('schools/{id}', [SchoolController::class, 'show']);
 
     Route::middleware(['auth:sanctum', 'app_user_unbanned'])->group(function () {
+        Route::get('orders/{id}/messages', [OrderInteractionController::class, 'messages']);
+        Route::post('orders/{id}/messages', [OrderInteractionController::class, 'send']);
+        Route::post('orders/{id}/review', [OrderInteractionController::class, 'review']);
+        Route::get('checkout/preview', [OrderController::class, 'preview']);
+        Route::get('orders/{id}/payment-status', [OrderController::class, 'paymentStatus']);
         Route::get('reviews/mine', [ReviewController::class, 'mine']);
         Route::get('support/tickets', [CustomerSupportController::class, 'index']);
         Route::post('support/tickets', [CustomerSupportController::class, 'store']);
@@ -82,19 +87,20 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
         });
     });
 
-    Route::apiResource('carts', CartController::class)->only('destroy');
-    Route::controller(CartController::class)->group(function () {
+    Route::apiResource('carts', CartController::class)->only('destroy')->middleware(['auth:sanctum', 'app_user_unbanned', \App\Http\Middleware\BindApiCustomer::class]);
+    Route::controller(CartController::class)->middleware(['auth:sanctum', 'app_user_unbanned', \App\Http\Middleware\BindApiCustomer::class])->group(function () {
         Route::post('cart-summary', 'summary');
         Route::post('cart-count', 'count');
         Route::post('carts/process', 'process');
         Route::post('carts/add', 'add');
         Route::post('carts/change-quantity', 'changeQuantity');
         Route::post('carts', 'getList');
+        Route::get('carts', 'getList');
         Route::post('guest-customer-info-check', 'guestCustomerInfoCheck');
         Route::post('updateCartStatus', 'updateCartStatus');
     });
 
-    Route::controller(CheckoutController::class)->group(function () {
+    Route::controller(CheckoutController::class)->middleware(['auth:sanctum', 'app_user_unbanned', \App\Http\Middleware\BindApiCustomer::class])->group(function () {
         Route::post('coupon-apply', 'apply_coupon_code');
         Route::post('coupon-remove', 'remove_coupon_code');
     });
@@ -104,15 +110,15 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
         Route::get('coupon-products/{id}', 'getCouponProducts');
     });
 
-    Route::controller(ShippingController::class)->group(function () {
+    Route::controller(ShippingController::class)->middleware(['auth:sanctum', 'app_user_unbanned', \App\Http\Middleware\BindApiCustomer::class])->group(function () {
         Route::post('delivery-info', 'getDeliveryInfo');
         Route::post('shipping_cost', 'shipping_cost');
     });
     Route::post('carriers', [CarrierController::class, 'index']);
 
     Route::controller(AddressController::class)->group(function () {
-        Route::post('update-address-in-cart', 'updateAddressInCart');
-        Route::post('update-shipping-type-in-cart', 'updateShippingTypeInCart');
+        Route::post('update-address-in-cart', 'updateAddressInCart')->middleware(['auth:sanctum', \App\Http\Middleware\BindApiCustomer::class]);
+        Route::post('update-shipping-type-in-cart', 'updateShippingTypeInCart')->middleware(['auth:sanctum', \App\Http\Middleware\BindApiCustomer::class]);
     });
 
     Route::get('payment-types', [PaymentTypesController::class, 'getList']);
@@ -138,6 +144,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
             Route::get('purchase-history-details/{id}', 'details')->middleware('auth:sanctum');
             Route::get('purchase-history-items/{id}', 'items')->middleware('auth:sanctum');
             Route::get('re-order/{id}', 're_order')->middleware('auth:sanctum');
+        Route::post('re-order/{id}', 're_order')->middleware('auth:sanctum');
         });
 
         Route::get('invoice/download/{id}', [InvoiceController::class, 'invoice_download'])->middleware('auth:sanctum');
@@ -161,6 +168,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
 
         //Follow
         Route::controller(FollowSellerController::class)->group(function () {
+            Route::post('/followed-seller/{id}/toggle', 'toggle')->middleware('auth:sanctum');
             Route::get('/followed-seller', 'index')->middleware('auth:sanctum');
             Route::get('/followed-seller/store/{id}', 'store')->middleware('auth:sanctum');
             Route::get('/followed-seller/remove/{shopId}', 'remove')->middleware('auth:sanctum');
@@ -169,6 +177,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
 
         // Wishlist
         Route::controller(WishlistController::class)->middleware('auth:sanctum')->group(function () {
+            Route::post('wishlists/{id}/toggle', 'toggle');
             Route::get('wishlists-check-product/{product_slug}', 'isProductInWishlist');
             Route::get('wishlists-add-product/{product_slug}', 'add');
             Route::get('wishlists-remove-product/{product_slug}', 'remove');
@@ -183,6 +192,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
             Route::post('user/shipping/update-location', 'updateShippingAddressLocation');
             Route::post('user/shipping/make_default', 'makeShippingAddressDefault');
             Route::get('user/shipping/delete/{address_id}', 'deleteShippingAddress');
+            Route::delete('user/shipping/{address_id}', 'deleteShippingAddress');
         });
 
         Route::get('clubpoint/get-list', 'App\Http\Controllers\Api\V2\ClubpointController@get_list')->middleware('auth:sanctum');
@@ -193,6 +203,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
 
         Route::post('order/store', [OrderController::class, 'store'])->middleware('auth:sanctum');
 
+        Route::post('order/cancel/{id}', [OrderController::class, 'order_cancel'])->middleware('auth:sanctum');
         Route::get('order/cancel/{id}', 'App\Http\Controllers\Api\V2\OrderController@order_cancel')->middleware('auth:sanctum');
 
         Route::get('profile/counters', 'App\Http\Controllers\Api\V2\ProfileController@counters')->middleware('auth:sanctum');
@@ -219,6 +230,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
             Route::get('all-notification', 'allNotification')->middleware('auth:sanctum');
             Route::get('unread-notifications', 'unreadNotifications')->middleware('auth:sanctum');
             Route::post('notifications/bulk-delete', 'bulkDelete')->middleware('auth:sanctum');
+            Route::post('notifications/mark-as-read', 'notificationMarkAsRead')->middleware('auth:sanctum');
             Route::get('notifications/mark-as-read', 'notificationMarkAsRead')->middleware('auth:sanctum');
         });
 
@@ -325,7 +337,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
 
     // Route::post('coupon/apply', 'App\Http\Controllers\Api\V2\CouponController@apply')->middleware('auth:sanctum');
 
-    Route::any('paystack/init', 'App\Http\Controllers\Api\V2\PaystackController@init')->name('api.paystack.init');
+    Route::any('paystack/init', 'App\Http\Controllers\Api\V2\PaystackController@init')->middleware('auth:sanctum')->name('api.paystack.init');
 
     Route::any('flutterwave/payment/url', 'App\Http\Controllers\Api\V2\FlutterwaveController@getUrl')->name('api.flutterwave.url');
 
@@ -381,5 +393,5 @@ Route::fallback(function () {
         'success' => false,
         'status' => 404,
         'message' => 'Invalid Route'
-    ]);
+    ], 404);
 });

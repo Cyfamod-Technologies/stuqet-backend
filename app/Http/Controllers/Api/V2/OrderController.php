@@ -19,8 +19,19 @@ use App\Http\Controllers\AffiliateController;
 
 class OrderController extends Controller
 {
+    public function preview(Request $request)
+    {
+        return response()->json(app(\App\Services\FoodCheckout::class)->preview($request));
+    }
+    public function paymentStatus($id)
+    {
+        $order = Order::where('user_id', auth()->id())->findOrFail($id);
+        return response()->json(['id' => $order->id, 'payment_status' => $order->payment_status, 'delivery_status' => $order->delivery_status]);
+    }
+
     public function store(Request $request, $set_paid = false)
     {
+        if (Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return app(\App\Services\FoodCheckout::class)->store($request);
         if (get_setting('minimum_order_amount_check') == 1) {
             $subtotal = 0;
             foreach (Cart::where('user_id', auth()->user()->id)->active()->get() as $key => $cartItem) {
@@ -249,6 +260,18 @@ class OrderController extends Controller
     public function order_cancel($id)
     {
         $order = Order::where('id', $id)->where('user_id', auth()->user()->id)->first();
+        if ($order?->delivery_option) {
+            return DB::transaction(function () use ($id) {
+                $order = Order::where('user_id', auth()->id())->lockForUpdate()->findOrFail($id);
+                abort_unless($order->delivery_status === 'pending' && $order->payment_status === 'unpaid', 422, 'This order cannot be cancelled.');
+                $order->delivery_status = 'cancelled'; $order->cancel_reason = request('reason'); $order->save();
+                foreach ($order->orderDetails as $line) {
+                    $line->delivery_status = 'cancelled'; $line->save();
+                    if (($line->product?->food_meta['stock_mode'] ?? 'limited') === 'limited') $line->product?->stocks()->orderBy('id')->first()?->increment('qty', $line->quantity);
+                }
+                return response()->json(['result' => true]);
+            });
+        }
         if ($order && ($order->delivery_status == 'pending' && $order->payment_status == 'unpaid')) {
             $order->delivery_status = 'cancelled';
             $order->save();

@@ -12,10 +12,12 @@ class ProductMiniCollection extends ResourceCollection
             'data' => $this->collection->map(function ($data) {
                 $wholesale_product =
                     ($data->wholesale_product == 1) ? true : false;
-                return [
+                return array_merge(\App\Support\PublicProductQuery::summary($data), [
                     'id' => $data->id,
                     'slug' => $data->slug,
                     'name' => $data->getTranslation('name'),
+                    'category_id' => $data->category_id,
+                    'category_name' => $data->main_category?->name,
                     'listing_type' => $data->listing_type,
                     'food_meta' => $data->food_meta,
                     'food_availability' => app(\App\Support\FoodAvailability::class)->forProduct($data),
@@ -32,7 +34,7 @@ class ProductMiniCollection extends ResourceCollection
                     'links' => [
                         'details' => route('products.show', $data->id),
                     ]
-                ];
+                ]);
             })
         ];
     }

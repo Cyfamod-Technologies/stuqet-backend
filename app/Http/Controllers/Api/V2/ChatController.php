@@ -15,6 +15,11 @@ use Mail;
 class ChatController extends Controller
 {
 
+    private function ownedConversation($id)
+    {
+        return Conversation::where(fn ($q) => $q->where('sender_id', auth()->id())->orWhere('receiver_id', auth()->id()))->findOrFail($id);
+    }
+
     public function conversations()
     {
         $conversations = Conversation::where('sender_id', auth()->user()->id)->latest('id')->paginate(10);
@@ -23,12 +28,16 @@ class ChatController extends Controller
 
     public function messages($id)
     {
+        $this->ownedConversation($id);
         $messages = Message::where('conversation_id', $id)->latest('id')->paginate(10);
         return new MessageCollection($messages);
     }
 
     public function insert_message(Request $request)
     {
+        $request->validate(['conversation_id' => 'required|integer', 'message' => 'required|string|max:5000']);
+        $this->ownedConversation($request->conversation_id);
+        $request->merge(['user_id' => auth()->id()]);
         $message = new Message;
         $message->conversation_id = $request->conversation_id;
         $message->user_id = auth()->user()->id;
@@ -47,6 +56,7 @@ class ChatController extends Controller
 
     public function get_new_messages($conversation_id, $last_message_id)
     {
+        $this->ownedConversation($conversation_id);
         $messages = Message::where('conversation_id', $conversation_id)->where('id', '>', $last_message_id)->latest('id')->paginate(10);
         return new MessageCollection($messages);
     }

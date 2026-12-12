@@ -9,7 +9,8 @@ class NotificationController extends Controller
 {
     public function allNotification()
     {
-        $notifications = auth()->user()->notifications()->get();
+        $query = auth()->user()->notifications();
+        $notifications = request()->has('per_page') ? $query->paginate(min(50, max(1, (int) request('per_page', 20)))) : $query->get();
         return new NotificationCollection($notifications);
     }
 
@@ -17,7 +18,7 @@ class NotificationController extends Controller
         $notifications = auth()->user()->unreadNotifications()->get();
         return response()->json([
             'count' => $notifications->count(),
-            'data' => new NotificationCollection($notifications),
+            'data' => (new NotificationCollection($notifications))->resolve(request())['data'],
         ]);
     }
 
@@ -33,7 +34,9 @@ class NotificationController extends Controller
     }
 
     public function notificationMarkAsRead() {
-        auth()->user()->unreadNotifications()->update(['read_at' => now()]);
+        $query = auth()->user()->unreadNotifications();
+        if (request()->has('ids')) { request()->validate(['ids' => 'required|array|max:100', 'ids.*' => 'string']); $query->whereIn('id', request('ids')); }
+        $query->update(['read_at' => now()]);
         return $this->success('Notifications marked as read');
     }
 }

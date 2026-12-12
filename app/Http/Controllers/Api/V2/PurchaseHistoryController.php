@@ -20,6 +20,10 @@ class PurchaseHistoryController extends Controller
     public function index(Request $request)
     {
         $order_query = Order::with(['orderDetails.product', 'shop']);
+        $request->validate(['tab' => 'nullable|in:active,past', 'listing_type' => 'nullable|in:food,product,service']);
+        if ($request->filled('listing_type')) $order_query->whereHas('orderDetails.product', fn ($q) => $q->where('listing_type', $request->listing_type));
+        if ($request->tab === 'active') $order_query->whereNotIn('delivery_status', ['delivered', 'cancelled']);
+        if ($request->tab === 'past') $order_query->whereIn('delivery_status', ['delivered', 'cancelled']);
         if ($request->payment_status != "" || $request->payment_status != null) {
             $order_query->where('payment_status', $request->payment_status);
         }
@@ -83,6 +87,17 @@ class PurchaseHistoryController extends Controller
     public function re_order($id)
     {
         $user_id = auth()->user()->id;
+        $foodOrder = Order::where('user_id', $user_id)->findOrFail($id);
+        if ($foodOrder->delivery_option) {
+            return DB::transaction(function () use ($foodOrder) {
+                foreach ($foodOrder->orderDetails as $line) {
+                    $request = Request::create('/', 'POST', array_merge($line->food_selection ?? [], ['id' => $line->product_id, 'quantity' => $line->quantity]));
+                    $response = app(\App\Services\FoodCart::class)->add($request);
+                    if ($response->status() !== 200) return $response;
+                }
+                return response()->json(['result' => true, 'food_cart' => app(\App\Services\FoodCart::class)->view()]);
+            });
+        }
         $success_msgs = [];
         $failed_msgs = [];
 

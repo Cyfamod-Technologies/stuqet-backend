@@ -17,6 +17,7 @@ class PasswordResetController extends Controller
 {
     public function forgetRequest(Request $request)
     {
+        $request->validate(['user_type' => 'required|in:customer,seller,delivery_boy', 'email_or_phone' => 'required|string|max:255']);
 
          // validate recaptcha
         $request->validate([
@@ -24,9 +25,9 @@ class PasswordResetController extends Controller
                 Rule::when(get_setting('google_recaptcha') == 1 && get_setting('recaptcha_forgot_password') == 1, ['required', new Recaptcha()], ['sometimes'])
             ],
         ]);
-        if ($request->user_type === 'customer') {
+        if (in_array($request->user_type, ['customer', 'delivery_boy'], true)) {
             $request->validate(['email_or_phone' => 'required|email', 'send_code_by' => 'required|in:email']);
-            app(\App\Services\CustomerPasswordReset::class)->send($request->email_or_phone);
+            app(\App\Services\CustomerPasswordReset::class)->send($request->email_or_phone, $request->user_type);
             return response()->json(['result' => true, 'message' => 'If the account exists, a reset code has been sent.']);
         }
         if ($request->send_code_by == 'email') {
@@ -34,7 +35,7 @@ class PasswordResetController extends Controller
                 ->when($request->user_type === 'seller', fn ($query) => $query->where('user_type', 'seller'))
                 ->first();
         } else {
-            $user = User::where('phone', $request->email_or_phone)->first();
+            $user = User::where('user_type', $request->user_type)->where('phone', $request->email_or_phone)->first();
         }
 
 
@@ -69,13 +70,14 @@ class PasswordResetController extends Controller
 
     public function confirmReset(Request $request)
     {
-        if ($request->user_type === 'customer') {
+        $request->validate(['user_type' => 'required|in:customer,seller,delivery_boy', 'email_or_phone' => 'required|string|max:255', 'verification_code' => 'required|digits:6', 'password' => 'required|string|min:8|confirmed']);
+        if (in_array($request->user_type, ['customer', 'delivery_boy'], true)) {
             $request->validate([
                 'email_or_phone' => 'required|email',
                 'verification_code' => 'required|digits:6',
                 'password' => 'required|string|min:8|confirmed',
             ]);
-            app(\App\Services\CustomerPasswordReset::class)->reset($request->email_or_phone, $request->verification_code, $request->password);
+            app(\App\Services\CustomerPasswordReset::class)->reset($request->email_or_phone, $request->verification_code, $request->password, $request->user_type);
             return response()->json(['result' => true, 'message' => 'Your password is reset. Please log in.']);
         }
         if ($request->user_type === 'seller') {
@@ -108,9 +110,10 @@ class PasswordResetController extends Controller
 
     public function resendCode(Request $request)
     {
-        if ($request->user_type === 'customer') {
+        $request->validate(['user_type' => 'required|in:customer,seller,delivery_boy', 'email_or_phone' => 'required|string|max:255']);
+        if (in_array($request->user_type, ['customer', 'delivery_boy'], true)) {
             $request->validate(['email_or_phone' => 'required|email', 'verify_by' => 'required|in:email']);
-            app(\App\Services\CustomerPasswordReset::class)->send($request->email_or_phone);
+            app(\App\Services\CustomerPasswordReset::class)->send($request->email_or_phone, $request->user_type);
             return response()->json(['result' => true, 'message' => 'If the account exists, a reset code has been sent.']);
         }
 
@@ -119,7 +122,7 @@ class PasswordResetController extends Controller
                 ->when($request->user_type === 'seller', fn ($query) => $query->where('user_type', 'seller'))
                 ->first();
         } else {
-            $user = User::where('phone', $request->email_or_phone)->first();
+            $user = User::where('user_type', $request->user_type)->where('phone', $request->email_or_phone)->first();
         }
 
 

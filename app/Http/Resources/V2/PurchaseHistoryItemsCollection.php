@@ -47,6 +47,8 @@ class PurchaseHistoryItemsCollection extends ResourceCollection
                 }
                 return [
                     'id' => $data->id,
+                    'food_selection' => $data->food_selection,
+                    'price_value' => (float) $data->price,
                     'product_id' => (int) $data->product_id,
                     'product_name' => $data->product?->name ?? 'Unavailable product',
                     'product_slug' => $data->product?->slug,

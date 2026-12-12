@@ -53,6 +53,16 @@ class CustomerAccountTest extends TestCase
         DB::table('payment_methods')->insert(['name' => 'paystack', 'active' => 1]);
         Schema::create('addons', function (Blueprint $table) { $table->id(); $table->string('unique_identifier'); $table->integer('activated'); });
         Schema::create('coupons', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->string('code'); $table->string('type'); $table->text('details'); $table->integer('start_date'); $table->integer('end_date'); $table->integer('discount'); $table->string('discount_type'); $table->timestamps(); });
+        Schema::table('products', function (Blueprint $table) { $table->string('listing_type')->nullable(); $table->json('food_meta')->nullable(); $table->integer('school_id')->nullable(); $table->integer('category_id')->nullable(); $table->integer('featured')->default(0); $table->integer('todays_deal')->default(0); $table->integer('num_of_sale')->default(0); $table->string('tags')->nullable(); $table->string('photos')->nullable(); $table->string('video_link')->nullable(); });
+        Schema::table('shops', function (Blueprint $table) { $table->string('business_category')->default('food'); $table->text('business_info')->nullable(); $table->string('sliders')->nullable(); $table->string('phone')->nullable(); $table->decimal('shipping_cost', 12, 2)->default(500); $table->integer('cash_on_delivery_status')->default(1); });
+        Schema::table('product_stocks', function (Blueprint $table) { $table->decimal('price', 12, 2)->default(2000); $table->string('variant')->default(''); $table->timestamps(); });
+        Schema::table('orders', function (Blueprint $table) { $table->integer('assign_delivery_boy')->nullable(); $table->integer('combined_order_id')->nullable(); $table->text('billing_address')->nullable(); $table->string('order_from')->nullable(); $table->text('additional_info')->nullable(); });
+        Schema::table('carts', function (Blueprint $table) { $table->integer('owner_id')->nullable(); $table->integer('quantity')->default(1); $table->string('variation')->nullable(); $table->decimal('price', 12, 2)->default(0); $table->decimal('tax', 12, 2)->default(0); $table->decimal('shipping_cost', 12, 2)->default(0); $table->decimal('discount', 12, 2)->default(0); $table->integer('status')->default(1); });
+        Schema::table('order_details', function (Blueprint $table) { $table->integer('reviewed')->default(0); $table->string('shipping_type')->nullable(); });
+        Schema::create('combined_orders', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->text('shipping_address'); $table->decimal('grand_total', 12, 2)->default(0); $table->timestamps(); });
+        Schema::create('categories', function (Blueprint $table) { $table->id(); $table->string('name'); $table->string('slug'); $table->integer('parent_id')->default(0); $table->integer('digital')->default(0); });
+        Schema::create('searches', function (Blueprint $table) { $table->id(); $table->string('query'); $table->integer('count'); $table->timestamps(); });
+        (require database_path('migrations/2026_12_12_000001_add_food_customer_checkout_fields.php'))->up();
         Cache::put('business_settings', collect(array_map(fn ($type, $value) => (object) compact('type', 'value'), ['paystack', 'decimal_separator', 'no_of_decimals', 'symbol_format', 'vendor_system_activation'], [1, 1, 2, 1, 0])));
         $this->withSession(['currency_symbol' => '₦']);
         $this->customer = new User; $this->customer->name = 'Customer'; $this->customer->email = 'customer@example.com'; $this->customer->password = Hash::make('Original123!'); $this->customer->user_type = 'customer'; $this->customer->save();
@@ -70,6 +80,61 @@ class CustomerAccountTest extends TestCase
     {
         $id = DB::table('orders')->insertGetId(array_merge(['user_id' => $this->customer->id, 'code' => 'ORDER-'.random_int(100,999), 'created_at' => now(), 'updated_at' => now()], $data));
         DB::table('order_details')->insert(['order_id' => $id, 'product_id' => $this->product(), 'delivery_status' => $data['delivery_status'] ?? 'pending', 'created_at' => now(), 'updated_at' => now()]); return $id;
+    }
+
+    private function food(int $vendor = 2): int
+    {
+        if (!DB::table('users')->where('id', $vendor)->exists()) DB::table('users')->insert(['id' => $vendor, 'name' => 'Kitchen owner', 'user_type' => 'seller', 'password' => Hash::make('Kitchen123!')]);
+        if (!DB::table('shops')->where('user_id', $vendor)->exists()) DB::table('shops')->insert(['user_id' => $vendor, 'name' => 'Kitchen', 'slug' => 'kitchen-'.$vendor, 'business_category' => 'food']);
+        $id = DB::table('products')->insertGetId(['user_id' => $vendor, 'name' => 'Jollof', 'slug' => 'jollof-'.random_int(1000,999999), 'listing_type' => 'food', 'food_meta' => json_encode(['stock_mode' => 'limited', 'delivery_options' => ['delivery','pickup'], 'sizes' => [['name' => 'Large', 'price' => 3500]], 'addons' => [['name' => 'Chicken', 'price' => 1000]]])]);
+        DB::table('product_stocks')->insert(['product_id' => $id, 'qty' => 20]); return $id;
+    }
+
+    public function test_food_catalog_filters_before_pagination_and_public_shop_has_no_private_fields(): void
+    {
+        $this->product(); $first = $this->food(); $this->food(); $this->food();
+        $this->getJson('/api/v2/products/search?listing_type=food&per_page=2')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 3)->assertJsonPath('data.0.listing_type', 'food');
+        $this->getJson('/api/v2/products/search?listing_type=food&per_page=2&page=2')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v2/products/search?listing_type=food&delivery_option=dine_in')->assertJsonCount(0, 'data');
+        $shop = $this->getJson('/api/v2/shops/details/1')->assertOk()->assertJsonPath('data.business_category', 'food');
+        foreach (['email','bank_name','bank_acc_no','admin_to_pay','sales','seller_package'] as $private) $shop->assertJsonMissingPath('data.'.$private);
+    }
+
+    public function test_food_cart_recomputes_prices_enforces_ownership_and_single_vendor(): void
+    {
+        $id = $this->food(); $other = $this->food(3);
+        $input = ['id' => $id, 'quantity' => 2, 'size' => 'Large', 'addons' => ['Chicken'], 'user_id' => 999, 'price' => 1];
+        $this->postJson('/api/v2/carts/add', $input)->assertOk()->assertJsonPath('food_cart.groups.0.items.0.unitPrice', 4500)->assertJsonPath('food_cart.groups.0.subtotal', 9000);
+        $this->assertSame($this->customer->id, DB::table('carts')->value('user_id'));
+        $this->postJson('/api/v2/carts/add', array_merge($input, ['size' => 'Unknown']))->assertUnprocessable();
+        $this->postJson('/api/v2/carts/add', array_merge($input, ['id' => $other]))->assertStatus(409)->assertJsonPath('code', 'different_vendor');
+        $this->assertSame(1, DB::table('carts')->count());
+        $this->postJson('/api/v2/carts/change-quantity', ['id' => 1, 'quantity' => 3, 'note' => 'No pepper'])->assertJsonPath('food_cart.groups.0.items.0.note', 'No pepper');
+        DB::table('carts')->update(['user_id' => 999]);
+        $this->postJson('/api/v2/carts/change-quantity', ['id' => 1, 'quantity' => 2])->assertNotFound();
+        $this->deleteJson('/api/v2/carts/1')->assertNotFound();
+    }
+
+    public function test_food_checkout_copies_selections_and_reserves_stock_atomically(): void
+    {
+        $id = $this->food();
+        $this->postJson('/api/v2/carts/add', ['id' => $id, 'quantity' => 2, 'size' => 'Large', 'addons' => ['Chicken']])->assertOk();
+        $this->getJson('/api/v2/checkout/preview?delivery_option=pickup')->assertOk()->assertJsonPath('total', 9000)->assertJsonPath('deliveryFee', 0);
+        $response = $this->postJson('/api/v2/order/store', ['payment_type' => 'cash_on_delivery', 'delivery_option' => 'pickup', 'note' => 'Collect at gate'])->assertCreated();
+        $order = $response->json('order_ids.0');
+        $this->assertEquals(9000, DB::table('orders')->where('id', $order)->value('grand_total'));
+        $this->assertSame(18, DB::table('product_stocks')->where('product_id', $id)->value('qty'));
+        $this->assertSame('Large', json_decode(DB::table('order_details')->where('order_id', $order)->value('food_selection'), true)['size']);
+        $this->getJson('/api/v2/orders/'.$order.'/payment-status')->assertJsonPath('payment_status', 'unpaid');
+        $this->postJson('/api/v2/order/cancel/'.$order)->assertJsonPath('result', true);
+        $this->assertSame(20, DB::table('product_stocks')->where('product_id', $id)->value('qty'));
+    }
+
+    public function test_guest_cart_and_client_payment_success_are_rejected(): void
+    {
+        $this->withToken('invalid')->postJson('/api/v2/carts', ['user_id' => $this->customer->id])->assertUnauthorized();
+        $this->postJson('/api/v2/paystack/success', ['payment_type' => 'wallet_payment', 'amount' => 100000, 'user_id' => $this->customer->id])->assertStatus(410);
+        $this->getJson('/api/v2/missing-route')->assertNotFound();
     }
 
     public function test_dashboard_and_purchase_history_include_owned_items_and_filter_states(): void

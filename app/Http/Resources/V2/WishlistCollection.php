@@ -13,6 +13,9 @@ class WishlistCollection extends ResourceCollection
                 return [
                     'id' => (integer) $data->id,
                     'product' => [
+                        'listing_type' => $data->product->listing_type,
+                        'food_meta' => $data->product->food_meta,
+                        'food_availability' => app(\App\Support\FoodAvailability::class)->forProduct($data->product),
                         'id' => $data->product->id,
                         'name' => $data->product->name,
                         'slug' => $data->product->slug,

@@ -11,6 +11,8 @@ use App\Models\Shop;
 use Illuminate\Http\Request;
 use App\Utility\SearchUtility;
 use Cache;
+use App\Http\Resources\V2\ShopPublicResource;
+use App\Support\PublicProductQuery;
 
 class ShopController extends Controller
 {
@@ -18,12 +20,16 @@ class ShopController extends Controller
     {
         $shop_query = Shop::withCount('followers')->withExists(['followers as is_following' => fn ($query) => $query->where('user_id', auth()->id() ?? 0)]);
 
+        $request->validate(['business_category' => 'nullable|in:food,product,service', 'school_id' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:50']);
+        if ($request->filled('business_category')) $shop_query->where('business_category', $request->business_category);
+        if ($request->filled('school_id')) $shop_query->where('school_id', $request->school_id);
+        if ($request->filled('search')) $request->merge(['name' => $request->search]);
         if ($request->name != null && $request->name != "") {
             $shop_query->where("name", 'like', "%{$request->name}%");
             SearchUtility::store($request->name);
         }
 
-        return new ShopCollection($shop_query->whereIn('user_id', verified_sellers_id())->paginate(10));
+        return ShopPublicResource::collection($shop_query->with('school')->whereIn('user_id', verified_sellers_id())->paginate(PublicProductQuery::pageSize($request)));
 
         //remove this , this is for testing
         //return new ShopCollection($shop_query->paginate(10));
@@ -31,9 +37,10 @@ class ShopController extends Controller
 
     public function info($id)
     {
-        $shop = Shop::withCount('followers')->where('slug', $id)->firstOrFail();
+        $query = Shop::with('school')->withCount('followers');
+        $shop = ctype_digit((string) $id) ? $query->findOrFail($id) : $query->where('slug', $id)->firstOrFail();
         $shop->is_following = auth()->check() && $shop->followers()->where('user_id', auth()->id())->exists();
-        return new ShopDetailsCollection($shop);
+        return new ShopPublicResource($shop);
     }
 
     public function shopOfUser($id)
@@ -41,38 +48,18 @@ class ShopController extends Controller
         return new ShopCollection(Shop::where('user_id', $id)->get());
     }
 
-    public function allProducts($id)
+    private function shopProducts($id, string $mode)
     {
         $shop = Shop::findOrFail($id);
-        return new ProductCollection(Product::where('user_id', $shop->user_id)->where('published', 1)->latest()->paginate(10));
+        $query = Product::where('user_id', $shop->user_id)->where('published', 1);
+        if ($mode === 'featured') $query->where('seller_featured', 1);
+        $query->orderBy($mode === 'top' ? 'num_of_sale' : 'created_at', 'desc');
+        return new ProductMiniCollection(PublicProductQuery::apply(filter_products($query), request())->paginate(PublicProductQuery::pageSize(request())));
     }
-
-    public function topSellingProducts($id)
-    {
-        $shop = Shop::findOrFail($id);
-
-        return Cache::remember("app.top_selling_products-$id", 86400, function () use ($shop) {
-            return new ProductMiniCollection(Product::where('user_id', $shop->user_id)->where('published', 1)->orderBy('num_of_sale', 'desc')->limit(10)->get());
-        });
-    }
-
-    public function featuredProducts($id)
-    {
-        $shop = Shop::findOrFail($id);
-
-        return Cache::remember("app.featured_products-$id", 86400, function () use ($shop) {
-            return new ProductMiniCollection(Product::where(['user_id' => $shop->user_id, 'seller_featured' => 1])->where('published', 1)->latest()->limit(10)->get());
-        });
-    }
-
-    public function newProducts($id)
-    {
-        $shop = Shop::findOrFail($id);
-
-        return Cache::remember("app.new_products-$id", 86400, function () use ($shop) {
-            return new ProductMiniCollection(Product::where('user_id', $shop->user_id)->where('published', 1)->orderBy('created_at', 'desc')->limit(10)->get());
-        });
-    }
+    public function allProducts($id) { return $this->shopProducts($id, 'all'); }
+    public function topSellingProducts($id) { return $this->shopProducts($id, 'top'); }
+    public function featuredProducts($id) { return $this->shopProducts($id, 'featured'); }
+    public function newProducts($id) { return $this->shopProducts($id, 'new'); }
 
     public function brands($id)
     {

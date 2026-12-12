@@ -9,8 +9,9 @@ class IsAppUserUnbanned
     public function handle($request, Closure $next)
     {
         $user = auth()->user();
+        abort_unless($user, 401, 'Unauthenticated.');
         if ($user->banned == 1) {
-            $user->tokens()->where('id', $user->currentAccessToken()->id)->delete();
+            $user->tokens()->where('id', $user->currentAccessToken()?->id ?? 0)->delete();
 
             return response()->json([
                 'result' => false,

@@ -23,6 +23,7 @@ class CategoryCollection extends ResourceCollection
                     'id' => $data->id,
                     'slug' => $data->slug,
                     'name' => $data->getTranslation('name'),
+                    'image' => uploaded_asset($data->banner ?: $data->icon),
                     'banner' => $banner,
                     'cover_image' => uploaded_asset($data->cover_image),
                     'icon' => $icon,

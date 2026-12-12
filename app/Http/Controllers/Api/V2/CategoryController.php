@@ -12,6 +12,7 @@ class CategoryController extends Controller
 
     public function index($parent_id = 0)
     {
+        if (request('listing_type') === 'food') return new CategoryCollection(Category::whereHas('products', fn ($q) => $q->where('listing_type', 'food')->where('published', 1))->get());
         if (request()->has('parent_id') && request()->parent_id) {
             $category = Category::where('slug', request()->parent_id)->first();
             $parent_id = $category->id;
@@ -29,6 +30,7 @@ class CategoryController extends Controller
 
     public function featured()
     {
+        if (request('listing_type') === 'food') return $this->index();
         return Cache::remember('app.featured_categories', 86400, function () {
             return new CategoryCollection(Category::where('featured', 1)->get());
         });
@@ -36,6 +38,7 @@ class CategoryController extends Controller
 
     public function home()
     {
+        if (request('listing_type') === 'food') return $this->index();
         return Cache::remember('app.home_categories', 86400, function () {
             return new CategoryCollection(Category::whereIn('id', json_decode(get_setting('home_categories')))->get());
         });
@@ -43,6 +46,7 @@ class CategoryController extends Controller
 
     public function top()
     {
+        if (request('listing_type') === 'food') return $this->index();
         return Cache::remember('app.top_categories', 86400, function () {
             return new CategoryCollection(Category::whereIn('id', json_decode(get_setting('home_categories')))->limit(20)->get());
         });

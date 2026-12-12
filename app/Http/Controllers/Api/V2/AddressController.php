@@ -20,7 +20,7 @@ class AddressController extends Controller
     private function validateAddress(Request $request): void
     {
         $request->validate([
-            'address' => 'required|string|max:500', 'phone' => 'required|string|max:32',
+            'label' => 'sometimes|nullable|string|max:60', 'address' => 'required|string|max:500', 'phone' => 'required|string|max:32',
             'country_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('countries', 'id')->where('status', 1)],
             'state_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('states', 'id')->where('country_id', $request->country_id)->where('status', 1)],
             'city_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('cities', 'id')->where('state_id', $request->state_id)->where('status', 1)],
@@ -39,6 +39,7 @@ class AddressController extends Controller
         $this->validateAddress($request);
         $address = new Address;
         $address->user_id = auth()->user()->id;
+        $address->label = $request->label;
         $address->address = $request->address;
         $address->country_id = $request->country_id;
         $address->state_id = $request->state_id;
@@ -50,6 +51,7 @@ class AddressController extends Controller
 
         return response()->json([
             'result' => true,
+            'id' => $address->id,
             'message' => translate('Shipping information has been added successfully')
         ]);
     }
@@ -58,6 +60,7 @@ class AddressController extends Controller
     {
         $this->validateAddress($request);
         $address = Address::where('user_id', auth()->id())->findOrFail($request->id);
+        $address->label = $request->label;
         $address->address = $request->address;
         $address->country_id = $request->country_id;
         if ($request->country_id && !$request->state_id && $request->country_id != $address->country_id) {

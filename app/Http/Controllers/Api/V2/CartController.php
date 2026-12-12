@@ -88,6 +88,7 @@ class CartController extends Controller
 
     public function getList(Request $request)
     {
+        if ($request->listing_type === 'food' || Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return response()->json(['result' => true, 'food_cart' => app(\App\Services\FoodCart::class)->view()]);
         $user_id = $request->user_id;
         $temp_user_id = $request->temp_user_id;
 
@@ -166,6 +167,8 @@ class CartController extends Controller
 
     public function add(Request $request)
     {
+        if (Product::whereKey($request->id)->where('listing_type', 'food')->exists()) return app(\App\Services\FoodCart::class)->add($request);
+        abort_if(Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists(), 409, 'Clear the food cart before adding a product.');
         $user_id =  $request->user_id != null ? $request->user_id : null;
         $temp_user_id =   $request->temp_user_id != null ? $request->temp_user_id : null;
         if($user_id != null) {
@@ -263,10 +266,6 @@ class CartController extends Controller
         $tax = CartUtility::tax_calculation($product, $price);
         CartUtility::save_cart_data($cart, $product, $price, $tax, $quantity);
 
-        if (NagadUtility::create_balance_reference($request->cost_matrix) == false) {
-            return response()->json(['result' => false, 'message' => 'Cost matrix error']);
-        }
-
         return response()->json([
             'result' => true,
             'temp_user_id' => $temp_user_id,
@@ -275,7 +274,9 @@ class CartController extends Controller
     }
     public function changeQuantity(Request $request)
     {
-        $cart = Cart::find($request->id);
+        if (Cart::where('user_id', auth()->id())->whereKey($request->id)->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return app(\App\Services\FoodCart::class)->update($request);
+        $request->validate(['quantity' => 'required|integer|min:1|max:999']);
+        $cart = Cart::where('user_id', auth()->id())->findOrFail($request->id);
         if ($cart != null) {
             $product = Product::find($cart->product_id);
             if ($product->auction_product == 1) {
@@ -303,7 +304,7 @@ class CartController extends Controller
         if (!empty($cart_ids)) {
             $i = 0;
             foreach ($cart_ids as $cart_id) {
-                $cart_item = Cart::where('id', $cart_id)->first();
+                $cart_item = Cart::where('user_id', auth()->id())->findOrFail($cart_id);
                 $product = Product::where('id', $cart_item->product_id)->first();
 
                 if ($product->min_qty > $cart_quantities[$i]) {
@@ -335,8 +336,8 @@ class CartController extends Controller
 
     public function destroy($id)
     {
-        Cart::destroy($id);
-        return response()->json(['result' => true, 'message' => translate('Product is successfully removed from your cart')], 200);
+        Cart::where('user_id', auth()->id())->findOrFail($id)->delete();
+        return response()->json(['result' => true, 'message' => translate('Product is successfully removed from your cart'), 'food_cart' => app(\App\Services\FoodCart::class)->view()], 200);
     }
 
     public function guestCustomerInfoCheck(Request $request){

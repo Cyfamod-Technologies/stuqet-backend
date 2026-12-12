@@ -23,14 +23,16 @@ class ProductController extends Controller
     {
         return new ProductMiniCollection(Product::latest()->paginate(10));
     }
-    public function show()
+    public function show($id)
     {
-        return new ProductMiniCollection(Product::latest()->paginate(10));
+        $product = filter_products(Product::query())->whereKey($id)->firstOrFail();
+        return new ProductDetailCollection(collect([$product]));
     }
 
     public function product_details($slug, $user_id)
     {
-        $product = Product::where('slug', $slug)->get();
+        $query = filter_products(Product::query());
+        $product = collect([ctype_digit((string) $slug) ? $query->findOrFail($slug) : $query->where('slug', $slug)->firstOrFail()]);
         if(get_setting('last_viewed_product_activation') == 1 && $user_id != null){
             lastViewedProducts($product[0]->id, $user_id);
         }
@@ -151,12 +153,12 @@ class ProductController extends Controller
             $products = $products->where('name', 'like', '%' . $request->name . '%');
         }
         $products->where('published', 1);
-        return new ProductMiniCollection($products->latest()->paginate(10));
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply($products, $request)->latest()->paginate(\App\Support\PublicProductQuery::pageSize($request)));
     }
 
     public function categoryProducts($slug, Request $request)
     {
-        $category = Category::where('slug', $slug)->first();
+        $category = Category::where('slug', $slug)->firstOrFail();
         $category = Category::with('childrenCategories')->find($category->id);
         $products = $category->products();
 
@@ -164,7 +166,7 @@ class ProductController extends Controller
             $products = $products->where('name', 'like', '%' . $request->name . '%');
         }
 
-        return new ProductMiniCollection(filter_products($products)->latest()->paginate(10));
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), request())->latest()->paginate(\App\Support\PublicProductQuery::pageSize(request())));
     }
 
     public function brand($slug, Request $request)
@@ -174,7 +176,7 @@ class ProductController extends Controller
         if ($request->name != "" || $request->name != null) {
             $products = $products->where('name', 'like', '%' . $request->name . '%');
         }
-        return new ProductMiniCollection(filter_products($products)->latest()->paginate(10));
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), request())->latest()->paginate(\App\Support\PublicProductQuery::pageSize(request())));
     }
 
     public function getBrands()
@@ -187,7 +189,7 @@ class ProductController extends Controller
     public function todaysDeal()
     {
         $products = Product::where('todays_deal', 1)->physical();
-        return new ProductMiniCollection(filter_products($products)->limit(20)->latest()->get());
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), request())->latest()->paginate(\App\Support\PublicProductQuery::pageSize(request())));
     }
 
     public function flashDeal()
@@ -201,7 +203,7 @@ class ProductController extends Controller
     public function featured()
     {
         $products = Product::where('featured', 1)->physical();
-        return new ProductMiniCollection(filter_products($products)->latest()->paginate(10));
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), request())->latest()->paginate(\App\Support\PublicProductQuery::pageSize(request())));
     }
 
     public function inhouse()
@@ -213,13 +215,13 @@ class ProductController extends Controller
     public function digital()
     {
         $products = Product::digital();
-        return new ProductMiniCollection(filter_products($products)->latest()->paginate(10));
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), request())->latest()->paginate(\App\Support\PublicProductQuery::pageSize(request())));
     }
 
     public function bestSeller()
     {
         $products = Product::orderBy('num_of_sale', 'desc')->physical();
-        return new ProductMiniCollection(filter_products($products)->limit(20)->get());
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), request())->paginate(\App\Support\PublicProductQuery::pageSize(request())));
     }
 
     public function frequentlyBought($slug)
@@ -233,7 +235,7 @@ class ProductController extends Controller
     {
         $product = Product::where("slug", $slug)->first();
         $products = Product::where('user_id', $product->user_id)->orderBy('num_of_sale', 'desc')->physical();
-        return new ProductMiniCollection(filter_products($products)->limit(10)->get());
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), request())->paginate(\App\Support\PublicProductQuery::pageSize(request())));
     }
 
 
@@ -296,11 +298,7 @@ class ProductController extends Controller
             $case1 = $name . '%';
             $case2 = '%' . $name . '%';
 
-            $products->orderByRaw('CASE
-                WHEN name LIKE "'.$case1.'" THEN 1
-                WHEN name LIKE "'.$case2.'" THEN 2
-                ELSE 3
-                END');
+            $products->orderByRaw('CASE WHEN name LIKE ? THEN 1 WHEN name LIKE ? THEN 2 ELSE 3 END', [$case1, $case2]);
         }
 
         if ($min != null && $min != "" && is_numeric($min)) {
@@ -339,7 +337,7 @@ class ProductController extends Controller
                 break;
         }
 
-        return new ProductMiniCollection(filter_products($products)->paginate(10));
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), $request)->paginate(\App\Support\PublicProductQuery::pageSize($request)));
     }
 
     public function variantPrice(Request $request)
