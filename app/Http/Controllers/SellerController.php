@@ -52,17 +52,12 @@ class SellerController extends Controller
         $sort_search = $request->search ?? null;
         $approved = $request->approved_status ?? null;
         $verification_status =  $request->verification_status ?? null;
-        $hasRegistrationApproval = Schema::hasColumn('shops', 'registration_approval');
 
         $shops = Shop::whereIn('user_id', function ($query) {
             $query->select('id')
                 ->from(with(new User)->getTable())
                 ->where('user_type', 'seller');
         });
-
-        if ($hasRegistrationApproval) {
-            $shops->where('registration_approval', 1);
-        }
 
         $shops = $shops->latest();
 
@@ -72,6 +67,7 @@ class SellerController extends Controller
                 $user_ids = $user_ids->where(function ($user) use ($sort_search) {
                     $user->where('name', 'like', '%' . $sort_search . '%')
                         ->orWhere('email', 'like', '%' . $sort_search . '%')
+                        ->orWhere('school_email', 'like', '%' . $sort_search . '%')
                         ->orWhere('phone', 'like', '%' . $sort_search . '%');
                 });
             }

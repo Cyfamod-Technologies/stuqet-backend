@@ -168,6 +168,7 @@
                             <div class="w-210px fw-medium product-category-color">{{translate('Email')}}</div>
                             <div class="w-50">{{ $shop->user->email }}</div>
                         </div>
+                        @include('backend.sellers.registration_details')
                         <!-- Row 3 -->
                         <div class="d-flex py-2 border-bottom-dashed2">
                             <div class="w-210px fw-medium product-category-color">{{translate('Phone Number')}}</div>

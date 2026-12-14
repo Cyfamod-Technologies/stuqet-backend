@@ -371,3 +371,16 @@ role/email-bound reset service with expiry and attempt/resend limits. It support
 email only; phone recovery is rejected until a supported SMS service exists.
 No mobile source was modified. Cross-platform email proof and restricted onboarding
 sessions are available; full destination-shop activation remains unimplemented.
+
+### Admin seller registration visibility
+
+All Sellers includes both product and food seller shops, including registrations
+still awaiting verification/approval. Pending records are labeled Registration
+Pending; listing them does not approve registration or grant seller access.
+Customers created through `/api/v2/auth/signup` remain customer accounts and do
+not appear as sellers. All Sellers search also accepts the canonical school email.
+
+The admin seller profile shows platform, student status, school, school email,
+school-email verification and registration approval. School email and its
+verification status come from `users.school_email` and
+`users.school_email_verified_at`, never the shop JSON snapshot.

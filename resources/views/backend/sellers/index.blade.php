@@ -162,7 +162,10 @@
                         </td>
                         @if($route == 'all_seller_route')
                             <td>
-                                @if($shop->user->banned)
+                                @if(isset($shop->registration_approval) && !$shop->registration_approval)
+                                <span class="badge badge-inline badge-warning">{{ translate('Registration Pending') }}</span>
+                            @endif
+                            @if($shop->user->banned)
                                     <span class="badge badge-inline badge-danger">{{ translate('Banned') }}</span>
                                 @elseif($shop->user->is_suspicious)
                                     <span class="badge badge-inline badge-info">{{ translate('Suspicious') }}</span>
