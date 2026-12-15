@@ -29,6 +29,7 @@
                     <input name="_method" type="hidden" value="PATCH">
     	            <input type="hidden" name="lang" value="{{ $lang }}">
                 	@csrf
+                    @include('backend.product.categories.listing_type')
                     <div class="form-group mb-3">
                         <label class="col-form-label">{{translate('Name')}} <i class="las la-language text-danger" title="{{translate('Translatable')}}"></i></label>
                         <input type="text" name="name" value="{{ $category->getTranslation('name', $lang) }}" class="form-control" maxlength="255" id="name" placeholder="{{translate('Name')}}" required>

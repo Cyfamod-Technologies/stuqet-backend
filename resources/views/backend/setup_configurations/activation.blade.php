@@ -188,7 +188,7 @@
         <div class="col-lg-4">
             <div class="card">
                 <div class="card-header">
-                    <h3 class="mb-0 h6 text-center">{{ translate('Email Verification') }}</h3>
+                    <h3 class="mb-0 h6 text-center">{{ translate('Legacy Web Email Verification') }}</h3>
                 </div>
                 <div class="card-body text-center">
                     <label class="aiz-switch aiz-switch-success mb-0">
@@ -197,6 +197,7 @@
                         } ?>>
                         <span class="slider round"></span>
                     </label>
+                    <p class="text-muted mt-2">{{ translate('API customers must verify email before ordering, regardless of this legacy web setting.') }}</p>
                     <div class="alert"
                         style="color: #004085;background-color: #cce5ff;border-color: #b8daff;margin-bottom:0;margin-top:10px;">
                         {{ translate('You need to configure SMTP correctly to enable this feature.') }} <a
@@ -349,7 +350,7 @@
         <div class="col-lg-4">
             <div class="card">
                 <div class="card-header">
-                    <h3 class="mb-0 h6 text-center">{{ translate('Seller Registration Verification') }}</h3>
+                    <h3 class="mb-0 h6 text-center">{{ translate('Legacy Web Seller Registration Review') }}</h3>
                 </div>
                 <div class="card-body text-center">
                     <label class="aiz-switch aiz-switch-success mb-0">
@@ -359,6 +360,7 @@
                             } ?>>
                         <span class="slider round"></span>
                     </label>
+                    <p class="text-muted mt-2">{{ translate('API vendor registrations open vendor access after email verification. Customer visibility still requires admin shop verification.') }}</p>
                 </div>
             </div>
         </div>

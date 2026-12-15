@@ -76,18 +76,16 @@ class AuthController extends Controller
         $user->save();
 
 
+        // Customer email ownership is required independently of the legacy web setting.
         $user->email_verified_at = null;
-        if ($user->email != null) {
-            if (get_setting('email_verification') != 1) {
-                $user->email_verified_at = now();
-            }
-        }
+        $deliveryFailed = false;
 
         if ($user->email_verified_at == null) {
             if ($request->register_by == 'email') {
                 try {
                     $user->notify(new AppEmailVerificationNotification());
                 } catch (\Exception $e) {
+                    $deliveryFailed = true;
                 }
             } else {
                 $otpController = new OTPVerificationController();
@@ -98,18 +96,23 @@ class AuthController extends Controller
         $user->save();
 
         $tempUserId = $request->has('temp_user_id') ? $request->temp_user_id : null;
-        return $this->loginSuccess($user, '', $tempUserId);
+        $response = $this->loginSuccess($user, '', $tempUserId);
+        $data = $response->getData(true);
+        $data['delivery_failed'] = $deliveryFailed;
+        return $response->setData($data);
     }
 
     public function resendCode()
     {
         $user = auth()->user();
         $user->verification_code = rand(100000, 999999);
+        $user->save();
 
         if ($user->email) {
             try {
                 $user->notify(new AppEmailVerificationNotification());
             } catch (\Exception $e) {
+                return response()->json(['result' => false, 'code' => 'verification_delivery_failed', 'message' => 'Verification email could not be sent. Please retry.'], 503);
             }
         } else {
             $otpController = new OTPVerificationController();
@@ -350,7 +353,7 @@ class AuthController extends Controller
     {
         $success = 1;
         $password = substr(hash('sha512', rand()), 0, 8);
-        $isEmailVerificationEnabled = get_setting('email_verification');
+        $isEmailVerificationEnabled = 1;
 
         // User Create
         $user = new User();
@@ -358,7 +361,9 @@ class AuthController extends Controller
         $user->email = $request->email;
         $user->phone = addon_is_activated('otp_system') ? $request->phone : null;
         $user->password = Hash::make($password);
-        $user->email_verified_at = $isEmailVerificationEnabled != 1 ? date('Y-m-d H:m:s') : null;
+        $user->user_type = 'customer';
+        $user->verification_code = random_int(100000, 999999);
+        $user->email_verified_at = null;
         $user->save();
 
         // Account Opening and verification(if activated) eamil send

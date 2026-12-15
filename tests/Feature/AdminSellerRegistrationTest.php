@@ -25,7 +25,7 @@ class AdminSellerRegistrationTest extends TestCase
             $t->string('user_type');
         });
         Schema::create('shops', function (Blueprint $t) {
-            $t->id(); $t->integer('user_id'); $t->string('business_category');
+            $t->id(); $t->string('name')->default('Shop'); $t->integer('user_id'); $t->string('business_category');
             $t->integer('registration_approval'); $t->integer('verification_status')->default(0); $t->timestamps();
         });
     }
@@ -56,4 +56,15 @@ class AdminSellerRegistrationTest extends TestCase
         $view = app(SellerController::class)->index(Request::create('/admin/sellers', 'GET', ['search' => $shop->user->school_email]));
         $this->assertSame([$id], $view->getData()['shops']->pluck('id')->all());
     }
+    public function test_shop_name_search_respects_email_verification_filter(): void
+    {
+        $food = $this->seller('food', 0);
+        DB::table('shops')->where('id', $food)->update(['name' => 'Hen Kitchen']);
+        $this->seller('product', 1);
+        $view = app(SellerController::class)->index(Request::create('/admin/sellers', 'GET', ['search' => 'Hen Kitchen']));
+        $this->assertSame([$food], $view->getData()['shops']->pluck('id')->all());
+        $view = app(SellerController::class)->index(Request::create('/admin/sellers', 'GET', ['search' => 'Hen Kitchen', 'verification_status' => 'verified']));
+        $this->assertCount(0, $view->getData()['shops']);
+    }
+
 }

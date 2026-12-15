@@ -72,6 +72,7 @@ class CategoryController extends Controller
             $category->order_level = $request->order_level;
         }
         $category->digital = $request->digital;
+        $category->listing_type = $request->input('listing_type', $category->listing_type ?: 'product');
         $category->banner = $request->banner;
         $category->icon = $request->icon;
         $category->cover_image = $request->cover_image;
@@ -163,6 +164,7 @@ class CategoryController extends Controller
             $category->order_level = $request->order_level;
         }
         $category->digital = $request->digital;
+        $category->listing_type = $request->input('listing_type', $category->listing_type ?: 'product');
         $category->banner = $request->banner;
         $category->icon = $request->icon;
         $category->cover_image = $request->cover_image;

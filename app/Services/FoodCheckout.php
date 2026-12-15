@@ -21,7 +21,7 @@ class FoodCheckout
         abort_if($lines->isEmpty(), 422, 'Cart is empty.');
         abort_unless($lines->pluck('owner_id')->unique()->count() === 1, 409, 'different_vendor');
         $shop = Shop::where('user_id', $lines->first()->owner_id)->firstOrFail();
-        $address = $request->address_id ? Address::where('user_id', auth()->id())->findOrFail($request->address_id) : null;
+        $address = $request->address_id ? Address::with(['country', 'state', 'city', 'area'])->where('user_id', auth()->id())->findOrFail($request->address_id) : null;
         if ($request->delivery_option === 'delivery') abort_unless($address && $address->country && $address->state && $address->city, 422, 'Choose a delivery address.');
         $subtotal = 0; $tax = 0; $modes = ['delivery', 'pickup', 'dine_in'];
         foreach ($lines as $line) {
@@ -36,11 +36,11 @@ class FoodCheckout
         $minimum = (float) ($info['food_settings']['min_order'] ?? (get_setting('minimum_order_amount_check') ? get_setting('minimum_order_amount') : 0));
         abort_if($subtotal < $minimum, 422, 'Order is below the vendor minimum.');
         $fee = $request->delivery_option === 'delivery' ? (float) $shop->shipping_cost : 0;
-        return ['vendor' => ['id' => $shop->id, 'name' => $shop->name, 'logo' => uploaded_asset($shop->logo), 'prepMinutes' => 0, 'arriveMinutes' => 0],
+        return ['vendor' => ['id' => $shop->id, 'name' => $shop->name, 'logo' => \App\Support\ShopMedia::url($shop->logo), 'prepMinutes' => 0, 'arriveMinutes' => 0],
             'itemCount' => (int) $lines->sum('quantity'), 'modes' => $modes, 'mode' => $request->delivery_option,
-            'address' => $address ? ['id' => $address->id, 'label' => $address->label ?? '', 'address' => $address->address, 'phone' => $address->phone, 'isDefault' => (bool) $address->set_default, 'stateId' => $address->state_id, 'cityId' => $address->city_id, 'areaId' => $address->area_id] : null,
+            'address' => $address ? ['id' => $address->id, 'label' => $address->label ?? '', 'address' => $address->address, 'phone' => $address->phone, 'isDefault' => (bool) $address->set_default, 'countryId' => $address->country_id, 'country' => $address->country?->name ?? '', 'state' => $address->state?->name ?? '', 'city' => $address->city?->name ?? '', 'area' => $address->area?->name ?? '', 'postal_code' => $address->postal_code, 'stateId' => $address->state_id, 'cityId' => $address->city_id, 'areaId' => $address->area_id] : null,
             'phone' => $address?->phone ?? auth()->user()->phone, 'subtotal' => round($subtotal, 2), 'tax' => round($tax, 2), 'deliveryFee' => $fee, 'discount' => 0, 'total' => round($subtotal + $tax + $fee, 2),
-            'payment_methods' => array_values(array_filter(['paystack', 'wallet', $shop->cash_on_delivery_status ? 'cash_on_delivery' : null]))];
+            'payment_methods' => \App\Support\FoodPaymentMethods::available($shop)];
     }
 
     public function store(Request $request)
@@ -54,7 +54,11 @@ class FoodCheckout
             foreach ($lines as $line) $line->setRelation('product', Product::with('stocks')->lockForUpdate()->findOrFail($line->product_id));
             $preview = $this->preview($request);
             abort_unless(in_array($request->payment_type, $preview['payment_methods'], true), 422, 'This payment method is unavailable.');
-            $shipping = $preview['address'] ?? [];
+            // Reuse the selected saved address and the established order/invoice snapshot shape.
+            $shipping = array_merge(['name' => auth()->user()->name, 'email' => auth()->user()->email,
+                'address' => '', 'country' => '', 'state' => '', 'city' => '', 'postal_code' => '',
+                'phone' => auth()->user()->phone], $preview['address'] ?? []);
+            if (!empty($shipping['area'])) $shipping['address'] .= ', '.$shipping['area'];
             $combined = new CombinedOrder; $combined->user_id = auth()->id(); $combined->shipping_address = json_encode($shipping); $combined->grand_total = $preview['total']; $combined->save();
             $order = new Order; $order->user_id = auth()->id(); $order->seller_id = $lines->first()->owner_id; $order->combined_order_id = $combined->id;
             $order->shipping_address = json_encode($shipping); $order->billing_address = $order->shipping_address; $order->delivery_option = $request->delivery_option;

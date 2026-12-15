@@ -384,3 +384,34 @@ The admin seller profile shows platform, student status, school, school email,
 school-email verification and registration approval. School email and its
 verification status come from `users.school_email` and
 `users.school_email_verified_at`, never the shop JSON snapshot.
+
+### Confirmed policies (2026-12-15)
+
+Email verification continues to open API vendor access. Admin approval of shop
+business verification controls customer visibility. Dish publication follows the
+existing `product_approve_by_admin` setting; no additional food approval gate was
+introduced. The legacy web seller-registration-review toggle is labeled separately
+in admin so it does not imply an API vendor review requirement.
+
+New food shops copy the normalized account phone and enable cash on delivery.
+Existing shop cash preferences are preserved; the global Cash Payment setting still
+controls checkout. Private seller settings show registration and shop visibility
+states with the next step. Shop verification writes invalidate the seller cache.
+
+Customer API signups (including guest account creation) require email ownership
+regardless of the legacy web email-verification toggle. Browsing is allowed before
+verification; customer order creation returns 403 `email_verification_required`
+until an email and its verification timestamp exist. Existing verified timestamps
+are preserved. Configure and verify SMTP before release; signup delivery failures
+remain explicit and never mark an email verified. School mailbox domains remain
+unset until confirmed by the institution; never infer them from a website URL.
+
+### Shared services available to Stufood mobile (2026-12-15)
+
+Stufood consumes the same country/state/city lookup APIs and account-owned address
+book as the web profile. Existing SMTP notifications and the existing server-side
+Paystack, wallet and cash flows serve mobile too. See
+[mobile developer handoff](stufood-existing-services-handoff.md) for exact routes,
+payloads and response shapes. Food checkout resolves saved location IDs into its
+existing order shipping snapshot so admin order/invoice rendering receives country,
+state and city names. No additional location columns or integration setup is needed.

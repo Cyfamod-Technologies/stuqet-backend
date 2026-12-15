@@ -215,6 +215,7 @@
                 <div class="p-3">
                     <!-- Address List -->
                     <div class="d-flex flex-column fs-13 gap-2">
+                        @include('backend.sellers.profile.shop_address')
                         <!-- Address Block 1 -->
                         @if($default_shipping_address)
                         <div class="border-bottom-dashed2 pb-2">

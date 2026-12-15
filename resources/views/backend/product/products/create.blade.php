@@ -31,6 +31,7 @@
 
             <form action="{{route('products.store')}}" method="POST" enctype="multipart/form-data" id="aizSubmitForm">
                 @csrf
+                @include('backend.product.products.listing_fields')
                 <div class="row">
                     <div class="col-xl-8">
                         <!-- Product Basic Information Start -->
@@ -1158,6 +1159,7 @@
 @endsection
 
 @section('script')
+    @include('backend.product.products.listing_script')
 
 <!-- Treeview js -->
 <script src="{{ static_asset('assets/js/hummingbird-treeview.js') }}"></script>

@@ -221,7 +221,7 @@
                                 </a>
                             </li>
                             @endcan
-                            @canany(['view_all_brands', 'brand_bulk_upload', 'view_all_schools'])
+                            @canany(['view_all_brands', 'brand_bulk_upload'])
                                 <li class="aiz-side-nav-item">
                                     <a href="javascript:void(0);" class="aiz-side-nav-link">
                                         <span class="aiz-side-nav-text">{{translate('Brand')}}</span>
@@ -242,15 +242,15 @@
                                             </a>
                                         </li>
                                         @endcan
-                                        @can('view_all_schools')
-                                        <li class="aiz-side-nav-item">
-                                            <a href="{{ route('schools.index') }}" class="aiz-side-nav-link {{ areActiveRoutes(['schools.index', 'schools.create', 'schools.edit'])}}">
-                                                <span class="aiz-side-nav-text">{{translate('School')}}</span>
-                                            </a>
-                                        </li>
-                                        @endcan
                                     </ul>
                                 </li>
+                            @endcan
+                            @can('view_all_schools')
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('schools.index') }}" class="aiz-side-nav-link {{ areActiveRoutes(['schools.index', 'schools.create', 'schools.edit'])}}">
+                                    <span class="aiz-side-nav-text">{{translate('School')}}</span>
+                                </a>
+                            </li>
                             @endcan
                             @can('view_custom_label')
                                 <li class="aiz-side-nav-item">

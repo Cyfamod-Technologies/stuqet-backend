@@ -12,7 +12,7 @@ class CategoryController extends Controller
 
     public function index($parent_id = 0)
     {
-        if (request('listing_type') === 'food') return new CategoryCollection(Category::whereHas('products', fn ($q) => $q->where('listing_type', 'food')->where('published', 1))->get());
+        if (request('listing_type') === 'food') return new CategoryCollection(Category::where('listing_type', 'food')->where('digital', 0)->get());
         if (request()->has('parent_id') && request()->parent_id) {
             $category = Category::where('slug', request()->parent_id)->first();
             $parent_id = $category->id;

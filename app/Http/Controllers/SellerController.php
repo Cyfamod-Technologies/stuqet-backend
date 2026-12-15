@@ -75,8 +75,17 @@ class SellerController extends Controller
                 $user_ids = $verification_status == 'verified' ? $user_ids->where('email_verified_at', '!=', null) : $user_ids->where('email_verified_at', null);
             }
             $user_ids = $user_ids->pluck('id')->toArray();
-            $shops = $shops->where(function ($shops) use ($user_ids) {
-                $shops->whereIn('user_id', $user_ids);
+            $shops->where(function ($query) use ($user_ids, $sort_search, $verification_status) {
+                $query->whereIn('user_id', $user_ids);
+                if ($sort_search !== null) {
+                    $query->orWhere(function ($shopQuery) use ($sort_search, $verification_status) {
+                        $shopQuery->where('name', 'like', '%'.$sort_search.'%');
+                        if ($verification_status !== null) {
+                            $shopQuery->whereHas('user', fn ($user) => $verification_status === 'verified'
+                                ? $user->whereNotNull('email_verified_at') : $user->whereNull('email_verified_at'));
+                        }
+                    });
+                }
             });
         }
         if ($approved != null) {

@@ -38,6 +38,7 @@ $user = User::lockForUpdate()->findOrFail($user->id);
                 throw ValidationException::withMessages(['order_id' => 'This order can no longer be paid.']);
             }
             if ($input['payment_type'] === 'paystack') return $this->initialize($user, (int) round($order->grand_total * 100), $order->id);
+            abort_unless((int) get_setting('wallet_system', 0) === 1, 422, 'Wallet payments are unavailable.');
             if ($user->balance < $order->grand_total) {
                 throw ValidationException::withMessages(['payment_type' => 'Insufficient wallet balance.']);
             }
@@ -52,7 +53,7 @@ $user = User::lockForUpdate()->findOrFail($user->id);
 
     private function initialize(User $user, int $amount, ?int $orderId)
     {
-        abort_unless(get_activate_payment_methods()->contains('name', 'paystack') && config('paystack.secretKey'), 422, 'Paystack payments are not configured.');
+        abort_unless(\App\Support\FoodPaymentMethods::paystackAvailable(), 422, 'Paystack payments are not configured.');
         abort_unless($user->email && $amount > 0, 422, 'A valid account email and payment amount are required.');
         $intent = ['reference' => 'stuqet-'.Str::uuid(), 'user_id' => $user->id, 'amount' => $amount, 'order_id' => $orderId];
         $intent['signature'] = hash_hmac('sha256', json_encode($intent), config('app.key'));

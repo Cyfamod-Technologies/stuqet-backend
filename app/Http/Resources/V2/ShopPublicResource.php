@@ -17,8 +17,8 @@ class ShopPublicResource extends JsonResource
         foreach ($metadata as $product) { $meta = $product->food_meta ?? []; $modes = array_merge($modes, $meta['delivery_options'] ?? []); if (!empty($meta['prep_time_value'])) $prep[] = (int) $meta['prep_time_value'] * (($meta['prep_time_unit'] ?? 'minutes') === 'hours' ? 60 : 1); }
         return [
             'id' => $this->id, 'slug' => $this->slug, 'name' => $this->name,
-            'logo' => uploaded_asset($this->logo), 'sliders' => get_images_path($this->sliders),
-            'cover' => !empty($this->sliders) ? uploaded_asset(explode(',', $this->sliders)[0]) : null,
+            'logo' => \App\Support\ShopMedia::url($this->logo), 'sliders' => \App\Support\ShopMedia::sliders($this->sliders),
+            'cover' => \App\Support\ShopMedia::sliders($this->sliders)[0] ?? null,
             'address' => $this->address ?? '', 'description' => $this->meta_description ?? '',
             'rating' => (float) $this->rating, 'review_count' => (int) $this->num_of_reviews,
             'verified' => (bool) $this->verification_status, 'business_category' => $this->business_category,

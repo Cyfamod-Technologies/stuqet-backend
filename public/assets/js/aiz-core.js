@@ -2653,7 +2653,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !searchContainer.classList.contains('d-none')) {
+        if (e.key === 'Escape' && searchContainer && !searchContainer.classList.contains('d-none')) {
             closeSearch();
         }
     });

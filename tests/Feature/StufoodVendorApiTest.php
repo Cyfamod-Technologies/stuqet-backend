@@ -33,6 +33,17 @@ class StufoodVendorApiTest extends TestCase
         $this->withHeader('System-Key', 'test-key'); Sanctum::actingAs($this->seller);
     }
 
+    public function test_shop_verification_changes_and_deletion_invalidate_the_public_seller_cache(): void
+    {
+        $shop = \App\Models\Shop::where('user_id', $this->seller->id)->firstOrFail();
+        Cache::put('verified_sellers_id', [999]);
+        $shop->verification_status = 1; $shop->save();
+        $this->assertFalse(Cache::has('verified_sellers_id'));
+        Cache::put('verified_sellers_id', [$this->seller->id]);
+        $shop->delete();
+        $this->assertFalse(Cache::has('verified_sellers_id'));
+    }
+
     public function test_all_private_seller_routes_have_the_role_middleware_and_public_registration_stays_public(): void
     {
         foreach (app('router')->getRoutes() as $route) {
@@ -106,7 +117,7 @@ class StufoodVendorApiTest extends TestCase
         Schema::create('product_taxes', function (Blueprint $t) { $t->id(); $t->integer('product_id'); });
         Schema::create('schools', fn (Blueprint $t) => $t->id());
         Schema::create('product_stocks', function (Blueprint $t) { $t->id(); $t->integer('product_id'); $t->string('variant')->default(''); $t->integer('qty')->default(8); $t->decimal('price', 12, 2)->default(2000); $t->timestamps(); });
-        Schema::create('categories', function (Blueprint $t) { $t->id(); $t->string('name'); $t->integer('parent_id')->default(0); $t->integer('digital')->default(0); });
+        Schema::create('categories', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('listing_type')->default('product'); $t->integer('parent_id')->default(0); $t->integer('digital')->default(0); });
         Schema::create('category_translations', function (Blueprint $t) { $t->id(); $t->integer('category_id'); $t->string('lang'); $t->string('name'); });
         Schema::create('product_categories', function (Blueprint $t) { $t->id(); $t->integer('product_id'); $t->integer('category_id'); });
         $id = DB::table('products')->insertGetId(['user_id' => $this->seller->id, 'name' => 'Rice', 'food_meta' => json_encode(['stock_mode' => 'limited', 'availability_mode' => 'always', 'manual_override' => 'auto', 'delivery_options' => ['pickup']])]);
@@ -185,9 +196,16 @@ class StufoodVendorApiTest extends TestCase
     public function test_food_categories_keep_ancestors_and_exclude_unrelated_branches(): void
     {
         $id = $this->catalog();
-        DB::table('categories')->insert([['id' => 1, 'name' => 'Meals', 'parent_id' => 0], ['id' => 2, 'name' => 'Rice', 'parent_id' => 1], ['id' => 3, 'name' => 'Phones', 'parent_id' => 0]]);
+        DB::table('categories')->insert([['id' => 1, 'name' => 'Meals', 'parent_id' => 0, 'listing_type' => 'food'], ['id' => 2, 'name' => 'Rice', 'parent_id' => 1, 'listing_type' => 'food'], ['id' => 3, 'name' => 'Phones', 'parent_id' => 0, 'listing_type' => 'product']]);
         DB::table('product_categories')->insert(['product_id' => $id, 'category_id' => 2]);
         $this->getJson('/api/v2/seller/products/categories?listing_type=food')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Meals')->assertJsonPath('data.0.child.0.name', 'Rice');
+    }
+
+    public function test_food_category_picker_includes_an_empty_explicitly_classified_category(): void
+    {
+        $this->catalog();
+        DB::table('categories')->insert(['name' => 'Swallow', 'parent_id' => 0, 'listing_type' => 'food']);
+        $this->getJson('/api/v2/seller/products/categories?listing_type=food')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Swallow');
     }
 
     public function test_sales_stats_use_delivery_date_and_recorded_seller_earnings(): void

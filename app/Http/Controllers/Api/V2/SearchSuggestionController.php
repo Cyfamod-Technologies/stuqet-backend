@@ -13,10 +13,30 @@ class SearchSuggestionController extends Controller
 {
     public function getList(Request $request)
     {
+        $request->validate(['listing_type' => 'nullable|in:food,product,service', 'school_id' => 'nullable|integer|min:1']);
         $query_key = $request->query_key;
         $type = $request->type;
 
-        $search_query  = Search::select('id', 'query', 'count');
+        $search_query = Search::select('id', 'query', 'count')->whereRaw('LENGTH(TRIM(query)) >= 3');
+        if ($request->listing_type === 'food') {
+            $pattern = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite'
+                ? "('%' || LOWER(searches.query) || '%')" : "CONCAT('%', LOWER(searches.query), '%')";
+            $search_query->where(function ($scope) {
+                $scope->where('listing_type', 'food')->orWhereNull('listing_type');
+            })->where(function ($matches) use ($request, $pattern) {
+                $matches->whereExists(function ($products) use ($request, $pattern) {
+                    $products->selectRaw('1')->from('products')->where('listing_type', 'food')->where('published', 1)->where('approved', 1)
+                        ->whereRaw('LOWER(products.name) LIKE '.$pattern);
+                    if ($request->school_id) $products->where('school_id', $request->school_id);
+                })->orWhereExists(function ($categories) use ($pattern) {
+                    $categories->selectRaw('1')->from('categories')->where('listing_type', 'food')
+                        ->whereRaw('LOWER(categories.name) LIKE '.$pattern);
+                });
+            });
+        }
+        if ($request->school_id) $search_query->where(function ($scope) use ($request) {
+            $scope->where('school_id', $request->school_id)->orWhereNull('school_id');
+        });
         if ($query_key != "") {
             $search_query->where('query', 'like', "%{$query_key}%");
         }
@@ -24,6 +44,8 @@ class SearchSuggestionController extends Controller
 
         if ($type == "product") {
             $product_query = Product::query();
+            if ($request->listing_type) $product_query->where('listing_type', $request->listing_type);
+            if ($request->school_id) $product_query->where('school_id', $request->school_id);
             if ($query_key != "") {
                 $product_query->where(function ($query) use ($query_key) {
                     foreach (explode(' ', trim($query_key)) as $word) {

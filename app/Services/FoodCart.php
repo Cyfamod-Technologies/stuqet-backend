@@ -94,7 +94,7 @@ class FoodCart
             $shop = Shop::where('user_id', $owner)->first();
             $subtotal = $items->sum(fn ($line) => $this->price($line->product, $this->selection($line->product, $line->food_selection ?? [])) * $line->quantity);
             $tax = $items->sum(fn ($line) => \App\Utility\CartUtility::tax_calculation($line->product, $this->price($line->product, $this->selection($line->product, $line->food_selection ?? []))) * $line->quantity);
-            $groups[] = ['vendor' => ['id' => $shop?->id, 'name' => $shop?->name ?? '', 'logo' => $shop ? uploaded_asset($shop->logo) : null, 'prepMinutes' => 0, 'arriveMinutes' => 0],
+            $groups[] = ['vendor' => ['id' => $shop?->id, 'name' => $shop?->name ?? '', 'logo' => $shop ? \App\Support\ShopMedia::url($shop->logo) : null, 'prepMinutes' => 0, 'arriveMinutes' => 0],
                 'items' => $items->map(fn ($line) => ['id' => $line->id, 'dishId' => $line->product_id, 'name' => $line->product->name, 'image' => uploaded_asset($line->product->thumbnail_img),
                     'variation' => implode(' · ', array_filter(array_merge([$line->food_selection['size'] ?? null], $line->food_selection['addons'] ?? []))), 'quantity' => (int) $line->quantity,
                     'unitPrice' => $this->price($line->product, $this->selection($line->product, $line->food_selection ?? [])), 'lineTotal' => $this->price($line->product, $this->selection($line->product, $line->food_selection ?? [])) * $line->quantity,

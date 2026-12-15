@@ -18,6 +18,7 @@ class CategoryRequest extends FormRequest
             'name' => 'required|max:255',
             'slug' => 'nullable|unique:categories,slug,' . $id,
             'order_level' => 'nullable|integer',
+            'listing_type' => 'sometimes|required|in:product,food,service',
             'digital' => 'required|in:0,1',
             'banner' => 'nullable|integer',
             'icon' => 'nullable|integer',

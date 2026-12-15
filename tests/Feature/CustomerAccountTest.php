@@ -60,12 +60,12 @@ class CustomerAccountTest extends TestCase
         Schema::table('carts', function (Blueprint $table) { $table->integer('owner_id')->nullable(); $table->integer('quantity')->default(1); $table->string('variation')->nullable(); $table->decimal('price', 12, 2)->default(0); $table->decimal('tax', 12, 2)->default(0); $table->decimal('shipping_cost', 12, 2)->default(0); $table->decimal('discount', 12, 2)->default(0); $table->integer('status')->default(1); });
         Schema::table('order_details', function (Blueprint $table) { $table->integer('reviewed')->default(0); $table->string('shipping_type')->nullable(); });
         Schema::create('combined_orders', function (Blueprint $table) { $table->id(); $table->integer('user_id'); $table->text('shipping_address'); $table->decimal('grand_total', 12, 2)->default(0); $table->timestamps(); });
-        Schema::create('categories', function (Blueprint $table) { $table->id(); $table->string('name'); $table->string('slug'); $table->integer('parent_id')->default(0); $table->integer('digital')->default(0); });
-        Schema::create('searches', function (Blueprint $table) { $table->id(); $table->string('query'); $table->integer('count'); $table->timestamps(); });
+        Schema::create('categories', function (Blueprint $table) { $table->id(); $table->string('name'); $table->string('slug'); $table->string('listing_type')->default('product'); $table->integer('parent_id')->default(0); $table->integer('digital')->default(0); });
+        Schema::create('searches', function (Blueprint $table) { $table->id(); $table->string('query'); $table->string('listing_type')->nullable(); $table->integer('school_id')->nullable(); $table->integer('count'); $table->timestamps(); });
         (require database_path('migrations/2026_12_12_000001_add_food_customer_checkout_fields.php'))->up();
-        Cache::put('business_settings', collect(array_map(fn ($type, $value) => (object) compact('type', 'value'), ['paystack', 'decimal_separator', 'no_of_decimals', 'symbol_format', 'vendor_system_activation'], [1, 1, 2, 1, 0])));
+        Cache::put('business_settings', collect(array_map(fn ($type, $value) => (object) compact('type', 'value'), ['paystack', 'decimal_separator', 'no_of_decimals', 'symbol_format', 'vendor_system_activation', 'cash_payment', 'wallet_system'], [1, 1, 2, 1, 0, 1, 1])));
         $this->withSession(['currency_symbol' => '₦']);
-        $this->customer = new User; $this->customer->name = 'Customer'; $this->customer->email = 'customer@example.com'; $this->customer->password = Hash::make('Original123!'); $this->customer->user_type = 'customer'; $this->customer->save();
+        $this->customer = new User; $this->customer->name = 'Customer'; $this->customer->email = 'customer@example.com'; $this->customer->password = Hash::make('Original123!'); $this->customer->user_type = 'customer'; $this->customer->email_verified_at = now(); $this->customer->save();
         $this->token = $this->customer->createToken('customer')->plainTextToken;
         $this->withHeader('System-Key', 'test-key')->withToken($this->token);
     }
@@ -88,6 +88,116 @@ class CustomerAccountTest extends TestCase
         if (!DB::table('shops')->where('user_id', $vendor)->exists()) DB::table('shops')->insert(['user_id' => $vendor, 'name' => 'Kitchen', 'slug' => 'kitchen-'.$vendor, 'business_category' => 'food']);
         $id = DB::table('products')->insertGetId(['user_id' => $vendor, 'name' => 'Jollof', 'slug' => 'jollof-'.random_int(1000,999999), 'listing_type' => 'food', 'food_meta' => json_encode(['stock_mode' => 'limited', 'delivery_options' => ['delivery','pickup'], 'sizes' => [['name' => 'Large', 'price' => 3500]], 'addons' => [['name' => 'Chicken', 'price' => 1000]]])]);
         DB::table('product_stocks')->insert(['product_id' => $id, 'qty' => 20]); return $id;
+    }
+
+    public function test_stufood_reuses_profile_locations_saved_address_and_existing_paystack_flow(): void
+    {
+        DB::table('countries')->insert(['id' => 41, 'name' => 'Nigeria']);
+        DB::table('states')->insert(['id' => 51, 'name' => 'Lagos', 'country_id' => 41]);
+        DB::table('cities')->insert(['id' => 61, 'name' => 'Yaba', 'country_id' => 41, 'state_id' => 51]);
+        $this->getJson('/api/v2/countries')->assertOk()->assertJsonPath('data.0.id', 41);
+        $this->getJson('/api/v2/states-by-country/41')->assertOk()->assertJsonPath('data.0.id', 51);
+        $this->getJson('/api/v2/cities-by-state/51')->assertOk()->assertJsonPath('data.0.id', 61);
+        $saved = $this->postJson('/api/v2/user/shipping/create', [
+            'label' => 'Campus', 'address' => 'Main gate', 'phone' => '+2348031234567',
+            'country_id' => 41, 'state_id' => 51, 'city_id' => 61,
+        ])->assertOk()->assertJsonPath('result', true)->json('id');
+        $this->getJson('/api/v2/user/shipping/address')->assertOk()->assertJsonPath('data.0.country_id', 41)->assertJsonPath('data.0.city_name', 'Yaba');
+        $id = $this->food();
+        $this->postJson('/api/v2/carts/add', ['id' => $id, 'quantity' => 1, 'size' => 'Large'])->assertOk();
+        // The existing redirect integration only needs its server secret, not a new mobile key.
+        config(['paystack.secretKey' => 'existing-test-secret', 'paystack.publicKey' => null]);
+        $this->getJson('/api/v2/payment-types')->assertOk()->assertJsonPath('0.payment_type', 'paystack');
+        $preview = $this->getJson('/api/v2/checkout/preview?delivery_option=delivery&address_id='.$saved)
+            ->assertOk()->assertJsonPath('address.countryId', 41)->assertJsonPath('address.stateId', 51)
+            ->assertJsonPath('address.cityId', 61)->assertJsonPath('address.country', 'Nigeria')->assertJsonPath('address.city', 'Yaba');
+        $this->assertContains('paystack', $preview->json('payment_methods'));
+        $order = $this->postJson('/api/v2/order/store', ['payment_type' => 'paystack', 'delivery_option' => 'delivery', 'address_id' => $saved])
+            ->assertCreated()->assertJsonPath('payment.required', true)->json('order_ids.0');
+        $shipping = json_decode(DB::table('orders')->where('id', $order)->value('shipping_address'), true);
+        $this->assertSame('Nigeria', $shipping['country']);
+        $this->assertSame('Lagos', $shipping['state']);
+        $this->assertSame('Yaba', $shipping['city']);
+        $this->assertSame('Customer', $shipping['name']);
+        Http::fake(['api.paystack.co/transaction/initialize' => Http::response([
+            'status' => true, 'data' => ['authorization_url' => 'https://checkout.paystack.com/existing-flow'],
+        ])]);
+        $this->postJson('/api/v2/order/pay', ['order_id' => $order, 'payment_type' => 'paystack'])
+            ->assertOk()->assertJsonPath('redirect_url', 'https://checkout.paystack.com/existing-flow');
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer existing-test-secret')
+            && $request['currency'] === 'NGN' && (int) $request['amount'] === 400000);
+    }
+
+    public function test_payment_discovery_and_checkout_do_not_offer_an_unconfigured_gateway(): void
+    {
+        config(['paystack.secretKey' => null]);
+        $this->getJson('/api/v2/payment-types')->assertOk()->assertExactJson([]);
+    }
+
+    public function test_unverified_customers_can_browse_but_cannot_place_orders(): void
+    {
+        $this->customer->email_verified_at = null; $this->customer->save();
+        $this->getJson('/api/v2/products/search?listing_type=food')->assertOk();
+        $this->postJson('/api/v2/order/store', ['payment_type' => 'cash_on_delivery', 'delivery_option' => 'pickup'])
+            ->assertForbidden()->assertJsonPath('code', 'email_verification_required');
+        $this->assertSame(0, DB::table('orders')->count());
+    }
+
+    public function test_food_cart_summary_returns_a_stable_error_instead_of_using_stock_variants(): void
+    {
+        $id = $this->food();
+        $this->postJson('/api/v2/carts/add', ['id' => $id, 'quantity' => 2, 'size' => 'Large', 'addons' => ['Chicken'], 'delivery_option' => 'pickup'])->assertOk();
+        $this->postJson('/api/v2/cart-summary')->assertStatus(422)->assertJsonPath('code', 'use_food_cart');
+        $this->getJson('/api/v2/carts')->assertOk()->assertJsonPath('food_cart.count', 2);
+    }
+
+    public function test_product_summary_and_missing_stock_helpers_remain_safe(): void
+    {
+        $id = $this->product();
+        DB::table('carts')->insert(['user_id' => $this->customer->id, 'product_id' => $id, 'quantity' => 2, 'variation' => '']);
+        $this->postJson('/api/v2/cart-summary')->assertOk()->assertJsonPath('grand_total_value', 4000);
+        $product = \App\Models\Product::findOrFail($id);
+        $product->wholesale_product = 1;
+        foreach (['cart_product_price', 'cart_product_tax', 'cart_product_gst'] as $helper) {
+            $this->assertEquals(0, $helper(['variation' => 'missing', 'quantity' => 1], $product, false));
+        }
+        DB::table('product_stocks')->where('product_id', $id)->delete();
+        $this->postJson('/api/v2/cart-summary')->assertOk()->assertJsonPath('grand_total_value', 0);
+    }
+
+    public function test_food_payment_methods_respect_gateway_wallet_and_global_cash_configuration(): void
+    {
+        $id = $this->food();
+        $this->postJson('/api/v2/carts/add', ['id' => $id, 'quantity' => 1, 'size' => 'Large'])->assertOk();
+        config(['paystack.secretKey' => null, 'paystack.publicKey' => null]);
+        $this->getJson('/api/v2/checkout/preview?delivery_option=pickup')->assertOk()->assertJsonPath('payment_methods', ['wallet', 'cash_on_delivery']);
+        Cache::put('business_settings', collect([(object) ['type' => 'wallet_system', 'value' => 0], (object) ['type' => 'cash_payment', 'value' => 0]]));
+        $this->getJson('/api/v2/checkout/preview?delivery_option=pickup')->assertOk()->assertJsonPath('payment_methods', []);
+        foreach (['paystack', 'wallet', 'cash_on_delivery'] as $method) {
+            $this->postJson('/api/v2/order/store', ['payment_type' => $method, 'delivery_option' => 'pickup'])->assertStatus(422);
+        }
+        $this->assertSame(0, DB::table('orders')->count());
+        $this->assertSame(1, DB::table('carts')->count());
+    }
+
+    public function test_shop_media_is_null_or_empty_when_absent_or_missing_on_disk(): void
+    {
+        $this->food();
+        DB::table('uploads')->insert(['id' => 99, 'file_name' => 'uploads/does-not-exist.jpg']);
+        DB::table('shops')->update(['logo' => 99, 'sliders' => ',99,99999,']);
+        $shop = DB::table('shops')->first();
+        $this->getJson('/api/v2/shops/details/'.$shop->id)->assertOk()->assertJsonPath('data.logo', null)->assertJsonPath('data.sliders', []);
+    }
+
+    public function test_food_search_suggestions_exclude_short_and_non_food_queries(): void
+    {
+        $this->food();
+        DB::table('searches')->insert([
+            ['query' => 'Jollof', 'count' => 4, 'listing_type' => 'food'],
+            ['query' => 'Laptop', 'count' => 99, 'listing_type' => 'product'],
+            ['query' => 'a', 'count' => 100, 'listing_type' => 'food'],
+        ]);
+        $this->getJson('/api/v2/get-search-suggestions?listing_type=food')->assertOk()->assertJsonCount(1)->assertJsonPath('0.query', 'Jollof');
     }
 
     public function test_food_catalog_filters_before_pagination_and_public_shop_has_no_private_fields(): void

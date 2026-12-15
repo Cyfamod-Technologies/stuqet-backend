@@ -83,9 +83,11 @@
                                         <a class="btn btn-soft-primary btn-icon btn-circle btn-sm" href="{{ route('cities.edit', ['id'=>$city->id, 'lang'=>env('DEFAULT_LANGUAGE')]) }}" title="{{ translate('Edit') }}">
                                             <i class="las la-edit"></i>
                                         </a>
-                                        <a href="#" class="btn btn-soft-danger btn-icon btn-circle btn-sm confirm-delete" data-href="{{route('cities.destroy', $city->id)}}" title="{{ translate('Delete') }}">
-                                            <i class="las la-trash"></i>
-                                        </a>
+                                        <form action="{{ route('cities.destroy', $city->id) }}" method="POST" class="d-inline" onsubmit="return confirm(@js(translate('Delete this location?')))">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-soft-danger btn-icon btn-circle btn-sm" title="{{ translate('Delete') }}"><i class="las la-trash"></i></button>
+                                        </form>
                                     </td>
                                 </tr>
                             @endforeach
@@ -136,7 +138,9 @@
     						<input type="number" min="0" step="0.01" placeholder="{{translate('Cost')}}" name="cost" class="form-control" required>
     					</div>
     					<div class="form-group mb-3 text-right">
-    						<button type="submit" class="btn btn-primary">{{translate('Save')}}</button>
+                            <input type="hidden" name="status" value="0">
+                            <label class="d-block"><input type="checkbox" name="status" value="1" checked> {{ translate('Active') }}</label>
+                            <button type="submit" class="btn btn-primary">{{translate('Save')}}</button>
     					</div>
     				</form>
     			</div>

@@ -16,6 +16,7 @@
             <div class="card-body">
                 <form class="form-horizontal" action="{{ route('categories.store') }}" method="POST" enctype="multipart/form-data" id="aizSubmitForm" >
                 	@csrf
+                    @include('backend.product.categories.listing_type')
                     <div class="form-group mb-3">
                         <label class="col-form-label">{{translate('Name')}}</label>
                         <input type="text" placeholder="{{translate('Name')}}" id="name" name="name" maxlength="255" class="form-control" required>

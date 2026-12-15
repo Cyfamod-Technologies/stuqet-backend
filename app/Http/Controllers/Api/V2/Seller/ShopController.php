@@ -232,9 +232,11 @@ class ShopController extends Controller
 
                 $shop = new Shop;
                 $shop->user_id = $user->id;
+                $shop->phone = $user->phone;
                 $shop->name = $request->shop_name;
                 $shop->address = $request->address;
                 $shop->business_category = $request->business_category;
+                $shop->cash_on_delivery_status = $request->business_category === 'food' ? 1 : 0;
                 $shop->student_status = $isStudent ? 'student' : 'non_student';
                 $shop->school_id = $isStudent ? $request->school_id : null;
                 if (Schema::hasColumn('shops', 'registration_approval')) $shop->registration_approval = 0;

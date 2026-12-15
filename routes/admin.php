@@ -710,7 +710,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin', 'prevent-ba
     Route::resource('cities', CityController::class);
     Route::controller(CityController::class)->group(function () {
         Route::get('/cities/edit/{id}', 'edit')->name('cities.edit');
-        Route::get('/cities/destroy/{id}', 'destroy')->name('cities.destroy');
+        Route::delete('/cities/destroy/{id}', 'destroy')->name('cities.destroy');
         Route::post('/cities/status', 'updateStatus')->name('cities.status');
         Route::get('/get-cities-by-state', 'getCities')->name('get-cities-by-state');
         Route::get('/get-cities-by-country', 'getCitiesByCountry')->name('get-cities-by-country');
@@ -720,7 +720,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin', 'prevent-ba
     Route::resource('areas', AreaController::class);
     Route::controller(AreaController::class)->group(function () {
         Route::get('/areas/edit/{id}', 'edit')->name('areas.edit');
-        Route::get('/areas/destroy/{id}', 'destroy')->name('areas.destroy');
+        Route::delete('/areas/destroy/{id}', 'destroy')->name('areas.destroy');
         Route::post('/areas/status', 'updateStatus')->name('areas.status');
     });
 
@@ -729,6 +729,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin', 'prevent-ba
      });
 
     Route::view('/system/update', 'backend.system.update')->name('system_update');
+    Route::post('/system/version', [\App\Http\Controllers\SystemVersionController::class, 'update'])
+        ->middleware('permission:system_update')->name('system.version.update');
+    Route::post('/system/mobile-versions', [\App\Http\Controllers\SystemVersionController::class, 'updateMobile'])
+        ->middleware('permission:system_update')->name('system.mobile-versions.update');
     Route::view('/system/server-status', 'backend.system.server_status')->name('system_server');
     Route::view('/system/import-demo-data', 'backend.system.import_demo_data')->name('import_demo_data');
 

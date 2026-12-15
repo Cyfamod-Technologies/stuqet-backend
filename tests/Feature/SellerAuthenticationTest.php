@@ -43,8 +43,9 @@ class SellerAuthenticationTest extends TestCase
         Schema::create('shops', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id');
-            foreach (['name', 'address', 'business_category', 'student_status', 'slug', 'business_info'] as $field) $table->text($field)->nullable();
+            foreach (['name', 'phone', 'address', 'business_category', 'student_status', 'slug', 'business_info'] as $field) $table->text($field)->nullable();
             $table->unsignedBigInteger('school_id')->nullable();
+            $table->integer('cash_on_delivery_status')->default(0);
             $table->integer('registration_approval')->default(0);
             $table->timestamps();
         });
@@ -70,6 +71,20 @@ class SellerAuthenticationTest extends TestCase
         DB::table('business_settings')->insert(['type' => 'email_verification', 'value' => '0']);
     }
 
+    public function test_new_food_shop_enables_cash_and_copies_normalized_phone_without_business_verification(): void
+    {
+        $request = SellerRegistrationRequest::create('/', 'POST', [
+            'name' => 'Food Seller', 'email' => 'food@example.test', 'phone' => '+2348031230142',
+            'password' => 'Password123!', 'shop_name' => 'Food Kitchen', 'address' => 'Campus',
+            'business_category' => 'food', 'student_status' => 'non_student',
+        ]);
+        (new ShopController)->store($request);
+        $shop = DB::table('shops')->sole();
+        $this->assertSame(1, $shop->cash_on_delivery_status);
+        $this->assertSame('2348031230142', $shop->phone);
+        $this->assertSame(0, $shop->registration_approval);
+    }
+
     public function test_registration_route_is_public_and_creates_pending_shop_without_token(): void
     {
         $route = app('router')->getRoutes()->match(Request::create('/api/v2/seller/shops/create', 'POST'));
@@ -84,6 +99,7 @@ class SellerAuthenticationTest extends TestCase
         $this->assertSame(201, $response->status());
         $this->assertArrayNotHasKey('access_token', $response->getData(true));
         $shop = DB::table('shops')->first();
+        $this->assertSame('08012345678', $shop->phone);
         $this->assertSame(0, $shop->registration_approval);
         $this->assertSame('student@school.edu.ng', json_decode($shop->business_info, true)['school_email']);
         $this->assertNull(DB::table('users')->value('email_verified_at'));

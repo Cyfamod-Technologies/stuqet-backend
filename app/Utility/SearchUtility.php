@@ -8,19 +8,12 @@ class SearchUtility
 {
     public static function store($query)
     {
-        if ($query != null && $query != "") {
-
-            $search = Search::where('query', $query)->first();
-            if ($search != null) {
-                $search->count = $search->count + 1;
-                $search->save();
-            } else {
-                $search = new Search;
-                $search->query = $query;
-                $search->count = 1;
-                $search->save();
-            }
-
-        }
+        $query = trim((string) $query);
+        if (mb_strlen($query) < 3 || mb_strlen($query) > 255) return;
+        $scope = ['query' => $query, 'listing_type' => in_array(request('listing_type'), ['food', 'product', 'service'], true) ? request('listing_type') : 'product',
+            'school_id' => filter_var(request('school_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null];
+        $search = Search::where($scope)->first();
+        if ($search) $search->increment('count');
+        else { $search = new Search; $search->forceFill($scope + ['count' => 1])->save(); }
     }
 }

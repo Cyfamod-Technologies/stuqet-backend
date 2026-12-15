@@ -54,7 +54,11 @@ class StufoodDemoSeeder extends Seeder
                 ?? Category::where('slug', 'stufood-demo-meals')->first();
             if (!$category) {
                 $category = new Category;
-                $category->forceFill(['name' => 'Food', 'slug' => 'stufood-demo-meals', 'parent_id' => 0])->save();
+                $category->forceFill(['name' => 'Food', 'slug' => 'stufood-demo-meals', 'parent_id' => 0, 'listing_type' => 'food'])->save();
+            }
+            if ($category->listing_type !== 'food') {
+                $category->listing_type = 'food';
+                $category->save();
             }
             $menu = [
                 ['Jollof Rice and Chicken', 3500, 40, 'Rice, tomato, peppers, chicken', 'available'],

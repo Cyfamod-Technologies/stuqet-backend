@@ -92,7 +92,8 @@ class AreaController extends Controller
 
         $area->name = $request->name;
         $area->cost = $request->cost;
-        $area->status = 0;
+        $request->validate(['status' => 'required|boolean']);
+        $area->status = $request->boolean('status');
         $area->city_id = $request->city_id;
         $area->save();
 

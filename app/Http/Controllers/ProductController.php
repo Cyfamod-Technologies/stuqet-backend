@@ -346,6 +346,8 @@ class ProductController extends Controller
             'unit_price',
             'sku',
             'current_stock',
+            'food_meta',
+            'service_meta',
             'product_id'
         ]), $product);
 
@@ -653,6 +655,8 @@ class ProductController extends Controller
             'unit_price',
             'sku',
             'current_stock',
+            'food_meta',
+            'service_meta',
             'product_id'
         ]), $product);
 

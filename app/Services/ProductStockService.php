@@ -13,8 +13,8 @@ class ProductStockService
     {
         //Log::info('Product Stock Request:', $data);
         $collection = collect($data);
-        $stockMode = data_get($collection->toArray(), 'food_meta.stock_mode');
-        unset($collection['food_meta']);
+        $stockMode = data_get($collection->toArray(), 'food_meta.stock_mode') ?? data_get($collection->toArray(), 'service_meta.slot_mode');
+        unset($collection['food_meta'], $collection['service_meta']);
 
         $options = ProductUtility::get_attribute_options($collection);
         

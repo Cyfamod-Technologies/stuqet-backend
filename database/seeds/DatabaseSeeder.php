@@ -15,5 +15,6 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(SuperAdminSeeder::class);
         $this->call(SchoolSeeder::class);
+        $this->call(NairaBaseSeeder::class);
     }
 }

@@ -22,6 +22,15 @@ class ProductService
     {
         $collection = collect($data);
         $sellerShop = auth()->check() && auth()->user()->user_type === 'seller' ? auth()->user()->shop : null;
+        $assignedFoodShop = null;
+        if (in_array(auth()->user()?->user_type, ['admin', 'staff'], true) && ($collection['listing_type'] ?? 'product') === 'food') {
+            $assignedFoodShop = \App\Models\Shop::where('user_id', $collection['seller_user_id'] ?? 0)
+                ->where('business_category', 'food')->whereHas('user', fn ($q) => $q->where('user_type', 'seller')->where('banned', 0))->first();
+            if (!$assignedFoodShop) throw \Illuminate\Validation\ValidationException::withMessages(['seller_user_id' => 'Choose an active food seller to own this dish.']);
+            $sellerShop = $assignedFoodShop;
+            $collection['added_by'] = 'seller';
+        }
+        unset($collection['seller_user_id']);
         $collection['draft'] = ($collection['button'] ?? null) === 'draft' ? 1 : 0;
         $collection['discount']= $collection['discount'] ?? 0.00;
         $collection['weight']= $collection['weight'] ?? 0.00;
@@ -59,10 +68,10 @@ class ProductService
                 $approved = 0;
             }
         } else {
-            $user_id = User::where('user_type', 'admin')->first()->id;
+            $user_id = $assignedFoodShop?->user_id ?? User::where('user_type', 'admin')->first()->id;
         }
         $tags = array();
-        if ($collection['tags'][0] != null) {
+        if (!empty($collection['tags'][0])) {
             foreach (json_decode($collection['tags'][0]) as $key => $tag) {
                 array_push($tags, $tag->value);
             }
@@ -211,6 +220,7 @@ class ProductService
     public function update(array $data, Product $product)
     {
         $collection = collect($data);
+        unset($collection['seller_user_id']);
         $sellerShop = auth()->check() && auth()->user()->user_type === 'seller' ? auth()->user()->shop : null;
         //Log::info('Filter Products Request: ', $data);
         $slug = Str::slug($collection['name']);
@@ -265,7 +275,7 @@ class ProductService
 
 
         $tags = array();
-        if ($collection['tags'][0] != null) {
+        if (!empty($collection['tags'][0])) {
             foreach (json_decode($collection['tags'][0]) as $key => $tag) {
                 array_push($tags, $tag->value);
             }

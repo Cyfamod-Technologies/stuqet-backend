@@ -89,6 +89,26 @@ class SellerSettingsTest extends TestCase
         $this->assertSame(1, $response['data']['followers']);
     }
 
+    public function test_admin_profile_displays_the_saved_shop_address_without_a_shipping_address(): void
+    {
+        (new SettingsController)->updateShop($this->request(['address' => '12 Campus Road <Annex>']));
+        $shop = Shop::where('user_id', $this->seller->id)->firstOrFail();
+        $shop->phone = '+2348000000000';
+        $this->assertSame(0, DB::table('addresses')->where('user_id', $this->seller->id)->count());
+        $html = view('backend.sellers.profile.shop_address', compact('shop'))->render();
+        $this->assertStringContainsString('Shop Address', $html);
+        $this->assertStringContainsString('+2348000000000', $html);
+        $this->assertStringContainsString('12 Campus Road &lt;Annex&gt;', $html);
+        $this->assertStringNotContainsString('<Annex>', $html);
+    }
+
+    public function test_admin_profile_handles_a_missing_shop_address(): void
+    {
+        $shop = (new Shop)->forceFill(['address' => null]);
+        $html = view('backend.sellers.profile.shop_address', compact('shop'))->render();
+        $this->assertStringContainsString('Not provided', $html);
+    }
+
     public function test_partial_shop_saves_preserve_other_cards_and_cannot_change_the_balance(): void
     {
         (new SettingsController)->updateShop($this->request(['name' => 'Updated Shop', 'address' => 'New address', 'admin_to_pay' => 999999]));

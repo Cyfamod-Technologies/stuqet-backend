@@ -12,6 +12,16 @@ class Shop extends Model
 
   protected $with = ['user'];
 
+  protected static function booted(): void
+  {
+    static::saved(function (Shop $shop) {
+      if ($shop->wasChanged(['verification_status', 'user_id'])) {
+        \Illuminate\Support\Facades\Cache::forget('verified_sellers_id');
+      }
+    });
+    static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('verified_sellers_id'));
+  }
+
   public function user()
   {
     return $this->belongsTo(User::class);

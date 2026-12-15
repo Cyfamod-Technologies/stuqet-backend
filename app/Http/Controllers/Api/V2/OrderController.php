@@ -31,6 +31,9 @@ class OrderController extends Controller
 
     public function store(Request $request, $set_paid = false)
     {
+        if (!$request->user()?->email || !$request->user()?->email_verified_at) {
+            return response()->json(['result' => false, 'code' => 'email_verification_required', 'message' => 'Verify your email before placing an order.'], 403);
+        }
         if (Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return app(\App\Services\FoodCheckout::class)->store($request);
         if (get_setting('minimum_order_amount_check') == 1) {
             $subtotal = 0;

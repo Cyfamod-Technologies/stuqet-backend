@@ -94,7 +94,7 @@
                         @endif
                         <th data-breakpoints="lg">{{translate('Email Verification')}}</th>
                         <th data-breakpoints="lg">{{translate('Seller Verification')}}</th>
-                        <th data-breakpoints="lg">{{translate('Verification Approval')}}</th>
+                        <th>{{translate('Verification Approval')}}</th>
                     @else
                         <th data-breakpoints="lg">{{translate('Rating')}}</th>
                         <th data-breakpoints="lg">{{translate('Followers')}}</th>

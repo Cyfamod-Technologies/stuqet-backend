@@ -14,7 +14,7 @@ class CityController extends Controller
     public function __construct()
     {
         // Staff Permission Check
-        $this->middleware(['permission:manage_shipping_cities'])->only('index', 'create', 'destroy');
+        $this->middleware(['permission:manage_shipping_cities'])->only('index', 'create', 'store', 'edit', 'update', 'destroy');
     }
     /**
      * Display a listing of the resource.
@@ -70,7 +70,8 @@ class CityController extends Controller
 
         $city->name = $request->name;
         $city->cost = $request->cost;
-        $city->status = 0;
+        $request->validate(['status' => 'required|boolean']);
+        $city->status = $request->boolean('status');
         $city->state_id = $request->state_id ?? null;
         $city->country_id = $request->country_id ? $request->country_id : State::findOrFail($request->state_id)->country_id;
         $city->save();

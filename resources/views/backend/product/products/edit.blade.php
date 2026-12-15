@@ -19,6 +19,7 @@
 
             <form action="{{route('products.update', $product->id)}}" method="POST" enctype="multipart/form-data" id="aizSubmitForm">
                 @csrf
+                @include('backend.product.products.listing_fields')
                 <input name="_method" type="hidden" value="POST">
                 <input type="hidden" name="id" value="{{ $product->id }}">
                 <input type="hidden" name="lang" value="{{ $lang }}">
@@ -1293,6 +1294,7 @@
 @endsection
 
 @section('script')
+    @include('backend.product.products.listing_script')
 
 <!-- Treeview js -->
 <script src="{{ static_asset('assets/js/hummingbird-treeview.js') }}"></script>

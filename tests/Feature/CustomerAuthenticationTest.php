@@ -70,11 +70,11 @@ class CustomerAuthenticationTest extends TestCase
         $this->postJson('/api/v2/auth/login', ['email' => 'customer@example.com', 'password' => 'wrong', 'login_by' => 'email', 'identity_matrix' => 'web', 'user_type' => 'customer'])->assertUnauthorized();
     }
 
-    public function test_signup_can_skip_verification_when_disabled_in_existing_settings(): void
+    public function test_api_signup_requires_email_ownership_even_when_legacy_web_verification_is_disabled(): void
     {
         Cache::put('business_settings', collect([(object) ['type' => 'email_verification', 'value' => 0]]));
-        $this->signup()->assertOk()->assertJsonPath('user.email_verified', true);
-        Notification::assertNothingSent();
+        $this->signup()->assertOk()->assertJsonPath('user.email_verified', false);
+        Notification::assertSentTo(User::first(), AppEmailVerificationNotification::class);
     }
 
     private function requestReset(): string

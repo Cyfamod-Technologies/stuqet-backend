@@ -85,6 +85,8 @@ class MobileOpenApi
 
                 $this->customize($uri, $operation);
                 MobileFoodDocumentation::apply($uri, $operation);
+                MobileCommerceDocumentation::apply($uri, $verb, $operation);
+                MobileSharedIntegrationDocumentation::apply($uri, $verb, $operation);
                 if (in_array($uri, ['/api/v2/schools', '/api/v2/schools/{id}', '/api/v2/seller/products/schools'], true)) {
                     $operation['summary'] = str_ends_with($uri, '/{id}') ? 'Get an active school' : 'List active schools';
                     $operation['description'] = 'Active schools available for mobile selectors. Use the returned id as school_id in the seller profile or product form. School administration stays in the admin dashboard.';

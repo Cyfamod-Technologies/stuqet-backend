@@ -1,9 +1,16 @@
 # Mobile API handoff: Stufood vendor backend
 
-Updated 2026-12-12. This document describes backend availability, not mobile UI
+Updated 2026-12-15. This document describes backend availability, not mobile UI
 implementation. No mobile source files were changed. The full route inventory and
 request schemas are generated in `resources/docs/openapi.json`; regenerate with
 `php artisan docs:generate` and check with `php artisan docs:generate --check`.
+
+## Existing services for the mobile developer
+
+Use [Stufood existing-services handoff](stufood-existing-services-handoff.md) for
+country/state/city lookups, customer and vendor profile addresses, configured SMTP
+verification, payment discovery, Paystack checkout, wallet and cash. These reuse the
+same routes, records and configuration as the web profile and existing payment flow.
 
 ## Shared identity and access
 
@@ -216,3 +223,77 @@ contract still need implementation. No endpoint in this pass completes that step
 Until then the mobile developer must keep the account in onboarding, not send it
 back through public new-user registration or navigate it to an empty food dashboard.
 Native onboarding UI, Google/Apple visibility and biometric screens were not changed.
+
+## Contract changelog — 2026-12-15
+
+- Food carts introduced in `027f640` return `{result: true, food_cart: {groups, count}}`
+  from GET/POST `/api/v2/carts`, rather than the legacy `{data, grand_total}` shop list.
+  Send `listing_type=food` for the empty-food-cart shape. DELETE `/carts/{cart}` also
+  returns the updated food cart. IDs on change/delete are cart-line IDs.
+- POST `/carts/add` accepts top-level `id` (dish ID), `quantity`, `size`, `addons`,
+  `note`, `delivery_option` and optional `replace`. Do not nest these fields under
+  `food_selection`; that is server storage. POST `/carts/change-quantity` accepts
+  `id`, optional `quantity` and optional `note`; it preserves size/add-ons.
+- POST `/cart-summary` returns **422**, `code=use_food_cart` for food carts.
+  Use GET `/carts` for items and GET `/checkout/preview` for authoritative totals.
+- GET `/checkout/preview` requires `delivery_option=delivery|pickup|dine_in`;
+  delivery also requires an owned `address_id`. Its response is the preview object
+  directly (no `data` wrapper): vendor, itemCount, modes, mode, address, phone,
+  subtotal, tax, deliveryFee, discount, total and payment_methods.
+- POST `/order/store` for food requires `payment_type` and `delivery_option`, plus
+  `address_id` for delivery and optional `note` (max 1000). Returns 201 with
+  combined_order_id, order_ids and payment.required/status. Paystack requires the
+  separate order-payment flow; creating an order does not prove online payment.
+- Preview only offers Paystack when the gateway and its existing server secret are configured;
+  wallet requires Wallet System; cash requires global Cash Payment and the shop's
+  cash toggle. Wallet balance and provider availability are checked at payment.
+  New food shops enable cash by default. Existing shop choices are preserved.
+- API customer registrations always require email proof, independently of the
+  legacy web Email Verification switch. Unverified customers may browse; order
+  creation returns **403**, `code=email_verification_required`. Signup includes
+  `delivery_failed`; resend returns 503 `verification_delivery_failed` on mail error.
+  This uses the already configured SMTP service; verify the existing delivery flow at release.
+- Both category pickers use explicit `categories.listing_type=food` classification,
+  including categories with no dishes. Admins classify categories; apps must pass
+  `listing_type=food`. Existing food assignments are backfilled by the migration.
+- Shop media is optional: no valid logo returns `null`; no valid banners returns
+  `sliders: []`. Missing/deleted uploads are omitted. Apps must accept both values.
+- Search suggestions accept `listing_type=food` and `school_id`. Short (<3 character)
+  and unrelated product queries are excluded from food suggestions. Old raw search
+  records are preserved for review, rather than deleted automatically.
+- Seller platform joins use `/seller/platform/verification/{status,resend,confirm}`,
+  `/seller/platform/onboarding-status`, and `platform_verification_required` (202).
+  `/seller/platform-join/*` and `platform_join_required` are not implemented aliases.
+  Confirmation returns restricted onboarding access; destination shop activation
+  remains separate. See the existing-seller platform-join section above.
+- Vendor policy: email proof opens vendor access; admins control shop visibility;
+  dish approval follows `product_approve_by_admin`. Private shop settings expose
+  registration_approved, shop_visibility_status and next_step. The legacy web
+  seller-registration review switch is labeled separately in admin.
+
+### Release checklist
+
+1. Apply `2026_12_15_000001_add_category_listing_type_and_search_scope.php` before
+   serving the new category/search code. Rebuild config/route/view caches as used
+   by the deployment. Generate and check the OpenAPI spec with `docs:generate`.
+2. Reuse the configured SMTP and exercise new customer signup, code resend/confirmation and
+   order creation using a controlled test account. Existing verified customers
+   keep their timestamps. Review historical auto-verified identities separately.
+3. Confirm mobile clients handle 422 use_food_cart, optional shop media and the
+   authoritative platform-verification paths. No mobile code is changed here.
+4. Configure CUSTOMER_ANDROID_MIN_VERSION, CUSTOMER_IOS_MIN_VERSION,
+   VENDOR_ANDROID_MIN_VERSION and VENDOR_IOS_MIN_VERSION for each release, then
+   run `php artisan config:cache`. Choose actual supported versions with the app
+   release owner; 1.0.0 in `.env.example` is a starting value.
+5. Check the configured store currency, order, wallet, invoice and Paystack amounts
+   with a controlled end-to-end order. Do not change live exchange rates through
+   the fresh-install seeders. Paystack amounts are NGN minor units.
+
+### Admin-managed minimum mobile versions
+
+Admin → Update → Mobile Minimum Versions saves separate Customer Android,
+Customer iOS, Vendor Android and Vendor iOS minimum versions. The existing
+`GET /api/v2/get-app-version?app=customer|vendor&platform=android|ios` endpoint reads
+these saved settings immediately after a save. Before an admin override exists,
+it uses the existing `config/mobile.php` environment defaults. Versions use the
+`major.minor.patch` format. The system release version remains a separate setting.

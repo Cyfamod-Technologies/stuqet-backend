@@ -14,7 +14,7 @@ class ShopCollection extends ResourceCollection
                     'id' => $data->id,
                     'slug' => $data->slug,
                     'name' => $data->name,
-                    'logo' => uploaded_asset($data->logo),
+                    'logo' => \App\Support\ShopMedia::url($data->logo),
                     'rating' => $data->rating,
                     'followers' => (int) ($data->followers_count ?? 0),
                     'is_following' => (bool) $data->is_following,

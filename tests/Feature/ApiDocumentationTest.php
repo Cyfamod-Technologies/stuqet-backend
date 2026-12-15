@@ -8,6 +8,36 @@ use Tests\TestCase;
 
 class ApiDocumentationTest extends TestCase
 {
+    public function test_shared_locations_email_and_payment_services_have_mobile_contracts(): void
+    {
+        $spec = app(\App\Support\MobileOpenApi::class)->generate(app('router'));
+        $paths = $spec['paths'];
+        foreach (['/api/v2/countries', '/api/v2/states-by-country/{country_id}', '/api/v2/cities-by-state/{state_id}', '/api/v2/user/shipping/address', '/api/v2/seller/addresses', '/api/v2/payment-types', '/api/v2/auth/resend_code'] as $path) {
+            $this->assertArrayHasKey('content', $paths[$path]['get']['responses'][200]);
+        }
+        $address = $paths['/api/v2/user/shipping/create']['post']['requestBody']['content']['application/json']['example'];
+        foreach (['country_id', 'state_id', 'city_id'] as $key) $this->assertArrayHasKey($key, $address);
+        $pay = $paths['/api/v2/order/pay']['post']['requestBody']['content']['application/json']['example'];
+        $this->assertSame('paystack', $pay['payment_type']);
+        $this->assertArrayHasKey('order_id', $pay);
+        $this->assertArrayHasKey('redirect_url', $paths['/api/v2/order/pay']['post']['responses'][200]['content']['application/json']['example']);
+    }
+
+    public function test_food_contract_documents_summary_error_checkout_shape_and_platform_onboarding(): void
+    {
+        $spec = app(\App\Support\MobileOpenApi::class)->generate(app('router'));
+        $paths = $spec['paths'];
+        $this->assertSame('use_food_cart', $paths['/api/v2/cart-summary']['post']['responses'][422]['content']['application/json']['example']['code']);
+        $preview = $paths['/api/v2/checkout/preview']['get']['responses'][200]['content']['application/json']['example'];
+        $this->assertArrayHasKey('payment_methods', $preview);
+        $this->assertArrayNotHasKey('data', $preview);
+        $add = $paths['/api/v2/carts/add']['post']['requestBody']['content']['application/json']['example'];
+        $this->assertArrayHasKey('size', $add);
+        $this->assertArrayNotHasKey('food_selection', $add);
+        $confirmed = $paths['/api/v2/seller/platform/verification/confirm']['post']['responses'][200]['content']['application/json']['example'];
+        $this->assertTrue($confirmed['onboarding_required']);
+    }
+
     public function test_documentation_and_specification_are_available_without_api_credentials(): void
     {
         config(['cache.default' => 'array']);

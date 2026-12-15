@@ -290,6 +290,7 @@ if (!function_exists('discount_in_percentage')) {
 if (!function_exists('cart_product_price')) {
     function cart_product_price($cart_product, $product, $formatted = true, $tax = true)
     {
+        if (!$product) return $formatted ? format_price(0) : 0;
         if ($product->auction_product == 0) {
             $str = '';
             if ($cart_product['variation'] != null) {
@@ -297,11 +298,10 @@ if (!function_exists('cart_product_price')) {
             }
             $price = 0;
             $product_stock = $product->stocks->where('variant', $str)->first();
-            if ($product_stock) {
-                $price = $product_stock->price;
-            }
+            if (!$product_stock) return $formatted ? format_price(0) : 0;
+            $price = $product_stock->price;
 
-            if ($product->wholesale_product) {
+            if ($product->wholesale_product && $product_stock) {
                 $wholesalePrice = $product_stock->wholesalePrices->where('min_qty', '<=', $cart_product['quantity'])->where('max_qty', '>=', $cart_product['quantity'])->first();
                 if ($wholesalePrice) {
                     $price = $wholesalePrice->price;
@@ -354,11 +354,13 @@ if (!function_exists('cart_product_price')) {
 if (!function_exists('cart_product_tax')) {
     function cart_product_tax($cart_product, $product, $formatted = true)
     {
+        if (!$product) return $formatted ? format_price(0) : 0;
         $str = '';
         if ($cart_product['variation'] != null) {
             $str = $cart_product['variation'];
         }
         $product_stock = $product->stocks->where('variant', $str)->first();
+        if (!$product_stock) return $formatted ? format_price(0) : 0;
         $price = $product_stock->price;
 
         //discount calculation
@@ -402,6 +404,7 @@ if (!function_exists('cart_product_tax')) {
 if (!function_exists('cart_product_gst')) {
     function cart_product_gst($cart_product, $product, $formatted = true)
     {
+        if (!$product) return $formatted ? format_price(0) : 0;
         if (!addon_is_activated('gst_system')) {
             return 0;
         }
@@ -414,6 +417,7 @@ if (!function_exists('cart_product_gst')) {
 
         $price = 0;
         $product_stock = $product->stocks->where('variant', $str)->first();
+        if (!$product_stock) return $formatted ? format_price(0) : 0;
         if ($product_stock) {
             $price = $product_stock->price * $cart_product['quantity'];
         }

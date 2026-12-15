@@ -83,12 +83,22 @@ class ProductController extends Controller
     {
         $request->validate(['listing_type' => 'nullable|in:food,product,service']);
         if ($request->listing_type === 'food') {
-            $ids = \Illuminate\Support\Facades\DB::table('product_categories')->join('products', 'products.id', '=', 'product_categories.product_id')->where('products.listing_type', 'food')->pluck('product_categories.category_id')->all();
-            $all = Category::where('digital', 0)->get();
-            $keep = array_fill_keys($ids, true);
-            foreach ($ids as $id) { $node = $all->firstWhere('id', $id); $visited = []; while ($node && $node->parent_id && !isset($visited[$node->id])) { $visited[$node->id] = true; $keep[$node->parent_id] = true; $node = $all->firstWhere('id', $node->parent_id); } }
-            $tree = function ($parent) use (&$tree, $all, $keep) { return $all->where('parent_id', $parent)->filter(fn ($c) => isset($keep[$c->id]))->map(function ($c) use ($tree) { $children = $tree($c->id); $c->setRelation('childrenCategories', $children); $c->setRelation('categories', $children); return $c; })->values(); };
-            return CategoriesCollection::collection($tree(0));
+            $all = Category::where('digital', 0)->where('listing_type', 'food')->get();
+            $tree = function ($parent, array $visited = []) use (&$tree, $all) {
+                return $all->where('parent_id', $parent)->reject(fn ($c) => in_array($c->id, $visited))->map(function ($c) use ($tree, $visited) {
+                    $children = $tree($c->id, [...$visited, $c->id]);
+                    $c->setRelation('childrenCategories', $children);
+                    $c->setRelation('categories', $children);
+                    return $c;
+                })->values();
+            };
+            $roots = $all->filter(fn ($c) => !$all->contains('id', $c->parent_id));
+            foreach ($roots as $root) {
+                $children = $tree($root->id, [$root->id]);
+                $root->setRelation('childrenCategories', $children);
+                $root->setRelation('categories', $children);
+            }
+            return CategoriesCollection::collection($roots->values());
         }
         $categories = Category::where('parent_id', 0)
             ->where('digital', 0)

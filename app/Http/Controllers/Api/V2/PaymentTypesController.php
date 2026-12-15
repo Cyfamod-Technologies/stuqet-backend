@@ -13,7 +13,7 @@ class PaymentTypesController
         }
 
         $methods = get_activate_payment_methods()->filter(fn ($method) =>
-            in_array($method->name, ['paystack'], true)
+            $method->name === 'paystack' && \App\Support\FoodPaymentMethods::paystackAvailable()
         );
         $wallet = $request->input('mode', 'order') === 'wallet';
 

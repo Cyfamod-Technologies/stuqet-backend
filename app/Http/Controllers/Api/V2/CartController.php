@@ -14,11 +14,15 @@ class CartController extends Controller
 {
     public function summary(Request $request)
     {
+        if (Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) {
+            return response()->json(['result' => false, 'code' => 'use_food_cart',
+                'message' => 'Use GET /api/v2/carts and GET /api/v2/checkout/preview for food totals.'], 422);
+        }
         // $user  = auth()->user();
         $user  = $request->user_id != null ? User::where('id', $request->user_id)->first() : null;
         $items = ($user != null) ?
                 Cart::where('user_id', $user->id)->active()->get() :
-                ($request->has('temp_user_id') ? Cart::where('temp_user_id', $request->temp_user_id)->active()->get() : [] );
+                ($request->has('temp_user_id') ? Cart::where('temp_user_id', $request->temp_user_id)->active()->get() : collect() );
 
         if ($items->isEmpty()) {
             return response()->json([
@@ -44,6 +48,7 @@ class CartController extends Controller
 
         foreach ($items as $cartItem) {
             $product = Product::find($cartItem['product_id']);
+            if (!$product || (!$product->auction_product && !$product->stocks->contains('variant', $cartItem['variation'] ?? ''))) continue;
             $subtotal += cart_product_price($cartItem, $product, false, false) * $cartItem['quantity'];
             $tax += cart_product_tax($cartItem, $product, false) * $cartItem['quantity'];
             $gst += cart_product_gst($cartItem, $product, false);
