@@ -276,6 +276,33 @@ class SellerSettingsTest extends TestCase
         \Illuminate\Support\Facades\Storage::disk('local')->assertExists($upload->file_name);
     }
 
+    public function test_upload_uses_the_configured_cloud_disk_without_local_staging(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('aws');
+        config(['filesystems.default' => 'aws']);
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII='));
+        $request = Request::create('/', 'POST', [], [], ['aiz_file' => $file]);
+        $request->setUserResolver(fn () => $this->seller);
+        $response = (new \App\Http\Controllers\Api\V2\Seller\SellerFileUploadController)->upload($request)->getData(true);
+        $this->assertTrue($response['result']);
+        $upload = \App\Models\Upload::findOrFail($response['id']);
+        \Illuminate\Support\Facades\Storage::disk('aws')->assertExists($upload->file_name);
+    }
+
+    public function test_failed_storage_write_returns_a_clear_error_without_a_database_upload(): void
+    {
+        $disk = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+        $disk->shouldReceive('put')->once()->andReturn(false);
+        \Illuminate\Support\Facades\Storage::shouldReceive('disk')->with('local')->andReturn($disk);
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII='));
+        $request = Request::create('/', 'POST', [], [], ['aiz_file' => $file]);
+        $request->setUserResolver(fn () => $this->seller);
+        $response = (new \App\Http\Controllers\Api\V2\Seller\SellerFileUploadController)->upload($request);
+        $this->assertSame(503, $response->status());
+        $this->assertSame('upload_unavailable', $response->getData(true)['code']);
+        $this->assertSame(0, DB::table('uploads')->count());
+    }
+
     public function test_customer_cannot_use_vendor_settings(): void
     {
         $this->seller->user_type = 'customer';

@@ -13,7 +13,7 @@ class WishlistController extends Controller
     public function index()
     {
         $query = get_wishlists()->with(['product.stocks', 'product.user.shop.school', 'product.reviews'])->whereHas('product');
-        if (request('listing_type') === 'food') $query->whereHas('product', fn ($q) => $q->where('listing_type', 'food'));
+        if (in_array(request('listing_type'), ['food', 'product'], true)) $query->whereHas('product', fn ($q) => $q->where('listing_type', request('listing_type')));
         return new WishlistCollection(request()->has('per_page') || request('listing_type') === 'food' ? $query->paginate(min(50, max(1, (int) request('per_page', 20)))) : $query->get());
     }
 

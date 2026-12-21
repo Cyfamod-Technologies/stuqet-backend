@@ -82,8 +82,9 @@ class ProductController extends Controller
     public function getCategory(Request $request)
     {
         $request->validate(['listing_type' => 'nullable|in:food,product,service']);
-        if ($request->listing_type === 'food') {
-            $all = Category::where('digital', 0)->where('listing_type', 'food')->get();
+        $listingType = $request->listing_type ?: $request->user()?->shop?->business_category;
+        if (in_array($listingType, ['food', 'product', 'service'], true)) {
+            $all = Category::where('digital', 0)->where('listing_type', $listingType)->when($listingType === 'product', fn ($q) => $q->where('name', 'not like', 'Demo %'))->get();
             $tree = function ($parent, array $visited = []) use (&$tree, $all) {
                 return $all->where('parent_id', $parent)->reject(fn ($c) => in_array($c->id, $visited))->map(function ($c) use ($tree, $visited) {
                     $children = $tree($c->id, [...$visited, $c->id]);
@@ -109,7 +110,7 @@ class ProductController extends Controller
 
     public function getBrands()
     {
-        $brands = Brand::all();
+        $brands = Brand::where('name', 'not like', 'Demo %')->get();
 
         return BrandCollection::collection($brands);
     }

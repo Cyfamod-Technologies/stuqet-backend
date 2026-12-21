@@ -18,7 +18,7 @@ class ShopController extends Controller
 {
     public function index(Request $request)
     {
-        $shop_query = Shop::withCount('followers')->withExists(['followers as is_following' => fn ($query) => $query->where('user_id', auth()->id() ?? 0)]);
+        $shop_query = Shop::withCount(['products' => fn ($q) => \App\Support\PublicProductQuery::apply(filter_products($q), $request), 'followers'])->withExists(['followers as is_following' => fn ($query) => $query->where('user_id', auth()->id() ?? 0)]);
 
         $request->validate(['business_category' => 'nullable|in:food,product,service', 'school_id' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:50']);
         if ($request->filled('business_category')) $shop_query->where('business_category', $request->business_category);
@@ -37,7 +37,7 @@ class ShopController extends Controller
 
     public function info($id)
     {
-        $query = Shop::with('school')->withCount('followers');
+        $query = Shop::with('school')->withCount(['followers', 'products' => fn ($q) => \App\Support\PublicProductQuery::apply(filter_products($q), request())]);
         $shop = ctype_digit((string) $id) ? $query->findOrFail($id) : $query->where('slug', $id)->firstOrFail();
         $shop->is_following = auth()->check() && $shop->followers()->where('user_id', auth()->id())->exists();
         return new ShopPublicResource($shop);

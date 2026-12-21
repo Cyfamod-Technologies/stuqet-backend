@@ -22,6 +22,11 @@ class Shop extends Model
     static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('verified_sellers_id'));
   }
 
+  public function products()
+  {
+    return $this->hasMany(Product::class, 'user_id', 'user_id');
+  }
+
   public function user()
   {
     return $this->belongsTo(User::class);

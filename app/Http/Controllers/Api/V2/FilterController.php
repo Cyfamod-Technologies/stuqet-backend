@@ -30,4 +30,24 @@ class FilterController extends Controller
     }
 
 
+    public function facets(\Illuminate\Http\Request $request)
+    {
+        $query = \App\Support\PublicProductQuery::apply(filter_products(\App\Models\Product::query()), $request);
+        if ($request->filled('category')) {
+            $ids = \App\Support\PublicProductQuery::categoryIds($request->category);
+            $query->where(fn ($q) => $q->whereIn('category_id', $ids)->orWhereHas('categories', fn ($c) => $c->whereIn('categories.id', $ids)));
+        }
+        $products = $query->get();
+        $brandCounts = $products->groupBy('brand_id')->map->count();
+        $shopCounts = $products->groupBy('user_id')->map->count();
+        return response()->json([
+            'brands' => \App\Models\Brand::whereIn('id', $brandCounts->keys())->where('name', 'not like', 'Demo %')->get()->map(fn ($brand) => [
+                'value' => $brand->slug, 'label' => $brand->name, 'count' => $brandCounts[$brand->id],
+            ]),
+            'shops' => \App\Models\Shop::whereIn('user_id', $shopCounts->keys())->get()->map(fn ($shop) => [
+                'value' => $shop->slug, 'label' => $shop->name, 'count' => $shopCounts[$shop->user_id],
+            ]),
+            'price_max' => (float) $products->max('unit_price'),
+        ]);
+    }
 }

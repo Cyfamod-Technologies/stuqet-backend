@@ -31,7 +31,7 @@ class CustomerPasswordReset
 
         $code = (string) random_int(100000, 999999);
         // Password recovery must not replace an account's registration code.
-        $user->notify(new AppEmailVerificationNotification($code));
+        $user->notify(new AppEmailVerificationNotification($code, 'password_reset'));
         Cache::put($key, ['user_id' => $user->id, 'hash' => Hash::make($code)], now()->addMinutes(10));
         RateLimiter::clear($key.':attempts');
     }

@@ -19,19 +19,18 @@ use App\Models\Category;
 use App\Http\Resources\V2\Seller\BrandCollection;
 class ProductController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return new ProductMiniCollection(Product::latest()->paginate(10));
+        return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products(Product::latest()), $request)->paginate(\App\Support\PublicProductQuery::pageSize($request)));
     }
     public function show($id)
     {
-        $product = filter_products(Product::query())->whereKey($id)->firstOrFail();
-        return new ProductDetailCollection(collect([$product]));
+        return $this->product_details($id);
     }
 
-    public function product_details($slug, $user_id)
+    public function product_details($slug, $user_id = null)
     {
-        $query = filter_products(Product::query());
+        $query = \App\Support\PublicProductQuery::apply(filter_products(Product::query()), request());
         $product = collect([ctype_digit((string) $slug) ? $query->findOrFail($slug) : $query->where('slug', $slug)->firstOrFail()]);
         if(get_setting('last_viewed_product_activation') == 1 && $user_id != null){
             lastViewedProducts($product[0]->id, $user_id);
@@ -245,11 +244,14 @@ class ProductController extends Controller
         $brand_ids = [];
 
         if ($request->categories != null && $request->categories != "") {
-            $category_ids = explode(',', $request->categories);
+            $category_ids = \App\Support\PublicProductQuery::categoryIds($request->categories);
+            if (!$category_ids) $category_ids = [0];
         }
 
         if ($request->brands != null && $request->brands != "") {
-            $brand_ids = explode(',', $request->brands);
+            $_brands = explode(',', $request->brands);
+            $brand_ids = \App\Models\Brand::where(fn ($q) => $q->whereIn('slug', $_brands)->orWhereIn('id', array_filter($_brands, 'ctype_digit')))->pluck('id')->all();
+            if (!$brand_ids) $brand_ids = [0];
         }
 
         $sort_by = $request->sort_key;
@@ -283,9 +285,12 @@ class ProductController extends Controller
                 $category_ids = array_merge($category_ids, $n_cid);
             }
 
-            $products->whereIn('category_id', $category_ids);
+$products->where(fn ($q) => $q->whereIn('category_id', $category_ids)->orWhereHas('categories', fn ($c) => $c->whereIn('categories.id', $category_ids)));
         }
 
+        if ($min !== null && $min !== '' && is_numeric($min)) $products->where('unit_price', '>=', $min);
+        if ($max !== null && $max !== '' && is_numeric($max)) $products->where('unit_price', '<=', $max);
+        $beforeName = clone $products;
         if ($name != null && $name != "") {
             $products->where(function ($query) use ($name) {
                 foreach (explode(' ', trim($name)) as $word) {
@@ -320,6 +325,10 @@ class ProductController extends Controller
                 $products->orderBy('unit_price', 'desc');
                 break;
 
+            case 'oldest':
+                $products->orderBy('created_at', 'asc');
+                break;
+
             case 'new_arrival':
                 $products->orderBy('created_at', 'desc');
                 break;
@@ -337,6 +346,10 @@ class ProductController extends Controller
                 break;
         }
 
+        if ($request->listing_type === 'product' && filled($name) && !(clone $products)->exists()) {
+            $ids = \App\Support\PublicProductQuery::similarIds(\App\Support\PublicProductQuery::apply(filter_products(clone $beforeName), $request), $name);
+            if ($ids) $products = $beforeName->whereIn('products.id', $ids);
+        }
         return new ProductMiniCollection(\App\Support\PublicProductQuery::apply(filter_products($products), $request)->paginate(\App\Support\PublicProductQuery::pageSize($request)));
     }
 

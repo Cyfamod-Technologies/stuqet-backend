@@ -34,10 +34,10 @@ class OrderController extends Controller
         if (!$request->user()?->email || !$request->user()?->email_verified_at) {
             return response()->json(['result' => false, 'code' => 'email_verification_required', 'message' => 'Verify your email before placing an order.'], 403);
         }
-        if (Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return app(\App\Services\FoodCheckout::class)->store($request);
+        if ($request->listing_type !== 'product' && Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return app(\App\Services\FoodCheckout::class)->store($request);
         if (get_setting('minimum_order_amount_check') == 1) {
             $subtotal = 0;
-            foreach (Cart::where('user_id', auth()->user()->id)->active()->get() as $key => $cartItem) {
+            foreach (Cart::forListingType($request->listing_type)->where('user_id', auth()->user()->id)->active()->get() as $key => $cartItem) {
                 $product = Product::find($cartItem['product_id']);
                 $subtotal += cart_product_price($cartItem, $product, false, false) * $cartItem['quantity'];
             }
@@ -46,7 +46,7 @@ class OrderController extends Controller
             }
         }
 
-        $cartItems = Cart::where('user_id', auth()->user()->id)->active()->get();
+        $cartItems = Cart::forListingType($request->listing_type)->where('user_id', auth()->user()->id)->active()->get();
 
         if ($cartItems->isEmpty()) {
             return response()->json([
@@ -62,7 +62,7 @@ class OrderController extends Controller
         $billing_address = Address::where('id', $cartItems->first()->billing_address)->first();
         $shippingAddress = [];
         if ($address != null) {
-            $shippingAddress['name']        = $user->name;
+            $shippingAddress['name']        = $address->recipient_name ?: $user->name;
             $shippingAddress['email']       = $user->email;
             $shippingAddress['address']     = $address->address. (isset($address->area) ? ', ' . $address->area->name : '');
             $shippingAddress['country']     = $address->country->name;
@@ -243,7 +243,7 @@ class OrderController extends Controller
         }
         $combined_order->save();
 
-        Cart::where('user_id', auth()->user()->id)->active()->delete();
+        Cart::forListingType($request->listing_type)->where('user_id', auth()->user()->id)->active()->delete();
 
         if (
             $request->payment_type == 'cash_on_delivery'

@@ -16,6 +16,26 @@ class PublicProductQuery
             'delivery_option' => 'nullable|in:delivery,pickup,dine_in',
         ]);
         if (!empty($input['listing_type'])) $query->where('listing_type', $input['listing_type']);
+        if (($input['listing_type'] ?? null) === 'product') {
+            $query->where('products.name', 'not like', 'Demo %')->where('products.name', 'not like', 'QA-%');
+        }
+        $request->validate(['rating' => 'nullable|numeric|min:0|max:5', 'in_stock' => 'nullable|boolean',
+            'collection' => 'nullable|in:todays-deals,flash-deals,best-sellers,new']);
+        if ($request->filled('rating')) $query->where('rating', '>=', $request->rating);
+        if ($request->boolean('in_stock')) $query->whereHas('stocks', fn ($q) => $q->where('qty', '>', 0));
+        if ($request->filled('shops')) {
+            $shops = array_filter(explode(',', $request->shops));
+            $query->whereHas('user.shop', fn ($q) => $q->whereIn('slug', $shops)->orWhereIn('id', array_filter($shops, 'ctype_digit')));
+        }
+        if ($request->collection === 'todays-deals') $query->where('todays_deal', 1)->where('discount', '>', 0)
+            ->where(fn ($q) => $q->whereNull('discount_start_date')->orWhere('discount_start_date', '<=', time()))
+            ->where(fn ($q) => $q->whereNull('discount_end_date')->orWhere('discount_end_date', '>=', time()));
+        if ($request->collection === 'flash-deals') $query->where('products.discount', '>', 0)
+            ->where(fn ($q) => $q->whereNull('discount_start_date')->orWhere('discount_start_date', '<=', time()))
+            ->where(fn ($q) => $q->whereNull('discount_end_date')->orWhere('discount_end_date', '>=', time()))
+            ->whereHas('flash_deal_products', fn ($q) => $q->whereHas('flash_deal', fn ($deal) => $deal->where('status', 1)->where('start_date', '<=', time())->where('end_date', '>=', time())));
+        if ($request->collection === 'best-sellers') $query->reorder()->orderByDesc('num_of_sale');
+
         if (!empty($input['school_id'])) {
             $school = $input['school_id'];
             $query->where(fn ($q) => $q->where('school_id', $school)->orWhereHas('user.shop', fn ($q) => $q->where('school_id', $school)));
@@ -30,6 +50,33 @@ class PublicProductQuery
             $query->whereIn('products.id', $ids);
         }
         return $query->with(['user.shop.school', 'school', 'stocks', 'reviews', 'main_category']);
+    }
+
+    public static function similarIds(Builder $query, string $term): array
+    {
+        $term = strtolower(trim($term));
+        if (strlen($term) < 4 || strlen($term) > 40 || str_contains($term, ' ')) return [];
+        return $query->limit(500)->get(['products.id', 'products.name'])->filter(function ($product) use ($term) {
+            foreach (preg_split('/[^a-z0-9]+/', strtolower($product->name)) as $word) {
+                if ($word && abs(strlen($word) - strlen($term)) <= 2 && levenshtein($word, $term) <= (strlen($term) > 5 ? 2 : 1)) return true;
+            }
+            return false;
+        })->pluck('id')->all();
+    }
+
+    public static function categoryIds(string $selection): array
+    {
+        $values = array_filter(explode(',', $selection));
+        if (!$values) return [];
+        $ids = \App\Models\Category::where(function ($q) use ($values) {
+            $q->whereIn('slug', $values)->orWhereIn('id', array_filter($values, 'ctype_digit'));
+        })->pluck('id')->all();
+        $all = $ids;
+        while ($ids) {
+            $ids = \App\Models\Category::whereIn('parent_id', $ids)->whereNotIn('id', $all)->pluck('id')->all();
+            $all = array_merge($all, $ids);
+        }
+        return $all;
     }
 
     public static function pageSize(Request $request): int

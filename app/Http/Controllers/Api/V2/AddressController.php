@@ -20,7 +20,7 @@ class AddressController extends Controller
     private function validateAddress(Request $request): void
     {
         $request->validate([
-            'label' => 'sometimes|nullable|string|max:60', 'address' => 'required|string|max:500', 'phone' => 'required|string|max:32',
+            'recipient_name' => 'sometimes|nullable|string|max:255', 'label' => 'sometimes|nullable|string|max:60', 'address' => 'required|string|max:500', 'phone' => 'required|string|max:32',
             'country_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('countries', 'id')->where('status', 1)],
             'state_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('states', 'id')->where('country_id', $request->country_id)->where('status', 1)],
             'city_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('cities', 'id')->where('state_id', $request->state_id)->where('status', 1)],
@@ -37,8 +37,11 @@ class AddressController extends Controller
     public function createShippingAddress(Request $request)
     {
         $this->validateAddress($request);
+        $address = \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
+        User::whereKey(auth()->id())->lockForUpdate()->firstOrFail();
         $address = new Address;
         $address->user_id = auth()->user()->id;
+        if ($request->has('recipient_name')) $address->recipient_name = $request->recipient_name;
         $address->label = $request->label;
         $address->address = $request->address;
         $address->country_id = $request->country_id;
@@ -47,7 +50,10 @@ class AddressController extends Controller
         $address->area_id = $request->area_id;
         $address->postal_code = $request->postal_code;
         $address->phone = $request->phone;
+        $address->set_default = Address::where('user_id', auth()->id())->exists() ? 0 : 1;
         $address->save();
+        return $address;
+        });
 
         return response()->json([
             'result' => true,
@@ -60,6 +66,7 @@ class AddressController extends Controller
     {
         $this->validateAddress($request);
         $address = Address::where('user_id', auth()->id())->findOrFail($request->id);
+        if ($request->has('recipient_name')) $address->recipient_name = $request->recipient_name;
         $address->label = $request->label;
         $address->address = $request->address;
         $address->country_id = $request->country_id;

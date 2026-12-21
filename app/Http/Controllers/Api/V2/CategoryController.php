@@ -12,7 +12,7 @@ class CategoryController extends Controller
 
     public function index($parent_id = 0)
     {
-        if (request('listing_type') === 'food') return new CategoryCollection(Category::where('listing_type', 'food')->where('digital', 0)->get());
+        if (in_array(request('listing_type'), ['food', 'product', 'service'], true)) return new CategoryCollection(Category::where('listing_type', request('listing_type'))->where('digital', 0)->when(request('listing_type') === 'product', fn ($q) => $q->where('name', 'not like', 'Demo %'))->get());
         if (request()->has('parent_id') && request()->parent_id) {
             $category = Category::where('slug', request()->parent_id)->first();
             $parent_id = $category->id;
@@ -25,12 +25,12 @@ class CategoryController extends Controller
 
     public function info($slug)
     {
-        return new CategoryCollection(Category::where('slug', $slug)->get());
+        return new CategoryCollection(Category::where('slug', $slug)->when(request('listing_type'), fn ($q) => $q->where('listing_type', request('listing_type')))->get());
     }
 
     public function featured()
     {
-        if (request('listing_type') === 'food') return $this->index();
+        if (in_array(request('listing_type'), ['food', 'product', 'service'], true)) return $this->index();
         return Cache::remember('app.featured_categories', 86400, function () {
             return new CategoryCollection(Category::where('featured', 1)->get());
         });
@@ -38,7 +38,7 @@ class CategoryController extends Controller
 
     public function home()
     {
-        if (request('listing_type') === 'food') return $this->index();
+        if (in_array(request('listing_type'), ['food', 'product', 'service'], true)) return $this->index();
         return Cache::remember('app.home_categories', 86400, function () {
             return new CategoryCollection(Category::whereIn('id', json_decode(get_setting('home_categories')))->get());
         });
@@ -46,7 +46,7 @@ class CategoryController extends Controller
 
     public function top()
     {
-        if (request('listing_type') === 'food') return $this->index();
+        if (in_array(request('listing_type'), ['food', 'product', 'service'], true)) return $this->index();
         return Cache::remember('app.top_categories', 86400, function () {
             return new CategoryCollection(Category::whereIn('id', json_decode(get_setting('home_categories')))->limit(20)->get());
         });

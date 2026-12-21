@@ -72,7 +72,7 @@ class AuthController extends Controller
             $user->phone = $request->email_or_phone;
         }
         $user->password = bcrypt($request->password);
-        $user->verification_code = rand(100000, 999999);
+        $user->verification_code = random_int(100000, 999999);
         $user->save();
 
 
@@ -83,6 +83,7 @@ class AuthController extends Controller
         if ($user->email_verified_at == null) {
             if ($request->register_by == 'email') {
                 try {
+                    \Illuminate\Support\Facades\Cache::put('customer-email-code-expiry:'.$user->id, now()->addMinutes(10)->timestamp, 600);
                     $user->notify(new AppEmailVerificationNotification());
                 } catch (\Exception $e) {
                     $deliveryFailed = true;
@@ -105,11 +106,12 @@ class AuthController extends Controller
     public function resendCode()
     {
         $user = auth()->user();
-        $user->verification_code = rand(100000, 999999);
+        $user->verification_code = random_int(100000, 999999);
         $user->save();
 
         if ($user->email) {
             try {
+                \Illuminate\Support\Facades\Cache::put('customer-email-code-expiry:'.$user->id, now()->addMinutes(10)->timestamp, 600);
                 $user->notify(new AppEmailVerificationNotification());
             } catch (\Exception $e) {
                 return response()->json(['result' => false, 'code' => 'verification_delivery_failed', 'message' => 'Verification email could not be sent. Please retry.'], 503);
@@ -132,6 +134,8 @@ class AuthController extends Controller
         $user = auth()->user();
 
         $request->validate(['verification_code' => 'required|digits:6']);
+
+        if (\Illuminate\Support\Facades\Cache::get('customer-email-code-expiry:'.$user->id, 0) < now()->timestamp) return response()->json(['result' => false, 'message' => 'This verification code has expired. Request a new code.'], 422);
 
         if ($user->verification_code !== null && hash_equals((string) $user->verification_code, (string) $request->verification_code)) {
             $user->email_verified_at = date('Y-m-d H:i:s');
@@ -382,6 +386,7 @@ class AuthController extends Controller
         }
 
         if($isEmailVerificationEnabled == 1){
+            \Illuminate\Support\Facades\Cache::put('customer-email-code-expiry:'.$user->id, now()->addMinutes(10)->timestamp, 600);
             $user->notify(new AppEmailVerificationNotification());
         }
         

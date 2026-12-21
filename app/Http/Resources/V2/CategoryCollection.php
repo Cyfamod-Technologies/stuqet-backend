@@ -27,6 +27,10 @@ class CategoryCollection extends ResourceCollection
                     'banner' => $banner,
                     'cover_image' => uploaded_asset($data->cover_image),
                     'icon' => $icon,
+                    'products_count' => \App\Support\PublicProductQuery::apply(filter_products(\App\Models\Product::query()), request())->where(function ($q) use ($data) {
+                        $ids = \App\Support\PublicProductQuery::categoryIds((string) $data->id);
+                        $q->whereIn('category_id', $ids)->orWhereHas('categories', fn ($c) => $c->whereIn('categories.id', $ids));
+                    })->count(),
                     'number_of_children' => CategoryUtility::get_immediate_children_count($data->id),
                     'links' => [
                         'products' => route('api.products.category', $data->id),

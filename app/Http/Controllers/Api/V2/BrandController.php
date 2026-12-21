@@ -12,7 +12,7 @@ class BrandController extends Controller
 {
     public function index(Request $request)
     {
-        $brand_query = Brand::query();
+        $brand_query = Brand::query()->when(request('listing_type') === 'product', fn ($q) => $q->where('name', 'not like', 'Demo %'));
         if($request->name != "" || $request->name != null){
             $brand_query->where('name', 'like', '%'.$request->name.'%');
             SearchUtility::store($request->name);

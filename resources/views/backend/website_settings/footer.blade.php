@@ -127,6 +127,11 @@
     								<input type="hidden" name="types[][{{ $lang }}]" value="contact_address">
     								<input type="text" class="form-control" placeholder="{{ translate('Address') }}" name="contact_address" value="{{ get_setting('contact_address',null,$lang) }}">
     							</div>
+                                <div class="form-group">
+                                    <label>{{ translate('Support hours') }}</label>
+                                    <input type="hidden" name="types[]" value="contact_hours">
+                                    <input type="text" class="form-control" name="contact_hours" value="{{ get_setting('contact_hours') }}" placeholder="{{ translate('Support opening hours') }}">
+                                </div>
 								<!-- Contact phone -->
                                 <div class="form-group">
     								<label>{{ translate('Contact phone') }}</label>

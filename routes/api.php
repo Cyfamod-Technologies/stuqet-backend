@@ -37,6 +37,7 @@ Route::group(['prefix' => 'v2/auth', 'middleware' => ['app_language']], function
 
 Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
 
+    Route::get('storefront/content/{page}', [StorefrontContentController::class, 'show']);
     Route::get('get-app-version', [\App\Http\Controllers\Api\V2\AppVersionController::class, 'show']);
     Route::get('schools', [SchoolController::class, 'index']);
     Route::get('schools/{id}', [SchoolController::class, 'show']);
@@ -277,6 +278,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
     Route::apiResource('home-categories', 'App\Http\Controllers\Api\V2\HomeCategoryController')->only('index');
 
     Route::get('filter/categories', 'App\Http\Controllers\Api\V2\FilterController@categories');
+    Route::get('filter/facets', [FilterController::class, 'facets']);
     Route::get('filter/brands', 'App\Http\Controllers\Api\V2\FilterController@brands');
 
     Route::get('products/inhouse', 'App\Http\Controllers\Api\V2\ProductController@inhouse');
@@ -297,7 +299,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function () {
     Route::get('products/digital', 'App\Http\Controllers\Api\V2\ProductController@digital')->name('products.digital');
     Route::apiResource('products', 'App\Http\Controllers\Api\V2\ProductController')->except(['store', 'update', 'destroy']);
 
-    Route::get('products/{slug}/{user_id}',  'App\Http\Controllers\Api\V2\ProductController@product_details');
+    Route::get('products/{slug}/{user_id?}',  'App\Http\Controllers\Api\V2\ProductController@product_details');
 
     //Use this route outside of auth because initialy we created outside of auth we do not need auth initialy
     //We can't change it now because we didn't send token in header from mobile app.

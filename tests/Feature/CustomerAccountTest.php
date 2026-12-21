@@ -70,6 +70,59 @@ class CustomerAccountTest extends TestCase
         $this->withHeader('System-Key', 'test-key')->withToken($this->token);
     }
 
+    public function test_draft_and_recipient_migration_preserves_existing_address_and_allows_uncategorized_draft(): void
+    {
+        $migration = require database_path('migrations/2026_12_21_000001_support_product_drafts_and_address_recipients.php');
+        $migration->up();
+        $id = $this->product();
+        DB::table('products')->where('id', $id)->update(['category_id' => null, 'published' => 0]);
+        $this->assertNull(DB::table('products')->where('id', $id)->value('category_id'));
+        $this->assertTrue(Schema::hasColumn('addresses', 'recipient_name'));
+        $this->expectException(\RuntimeException::class);
+        $migration->down();
+    }
+
+    public function test_stuqet_catalog_resolves_category_and_shop_slugs_rating_and_facets_without_food(): void
+    {
+        Schema::table('products', function (Blueprint $t) { $t->integer('brand_id')->nullable(); $t->decimal('discount')->default(0); $t->string('discount_type')->default('amount'); $t->integer('discount_start_date')->nullable(); $t->integer('discount_end_date')->nullable(); });
+        Schema::create('product_categories', function (Blueprint $t) { $t->integer('product_id'); $t->integer('category_id'); });
+        Schema::create('category_translations', function (Blueprint $t) { $t->id(); $t->integer('category_id'); $t->string('lang'); $t->string('name'); });
+        Schema::create('brands', function (Blueprint $t) { $t->id(); $t->string('slug'); $t->string('name'); });
+        Schema::create('brand_translations', function (Blueprint $t) { $t->id(); $t->integer('brand_id'); $t->string('lang'); $t->string('name'); });
+        DB::table('brands')->insert(['id' => 1, 'name' => 'Campus Tech', 'slug' => 'campus-tech']);
+        DB::table('categories')->insert([['id' => 1, 'name' => 'Phones', 'slug' => 'Phones-Hash', 'listing_type' => 'product'], ['id' => 2, 'name' => 'Food', 'slug' => 'food', 'listing_type' => 'food']]);
+        $first = $this->product(); $second = $this->product(); $food = $this->food();
+        DB::table('products')->where('id', $first)->update(['name' => 'Student Phone', 'slug' => 'student-phone', 'listing_type' => 'product', 'category_id' => 1, 'rating' => 4.5, 'brand_id' => 1]);
+        DB::table('products')->where('id', $second)->update(['listing_type' => 'product', 'category_id' => 1, 'rating' => 0]);
+        DB::table('products')->where('id', $food)->update(['category_id' => 2]);
+        $this->getJson('/api/v2/products/search?listing_type=product&categories=Phones-Hash&rating=4')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $first);
+        $this->getJson('/api/v2/products/search?listing_type=product&shops=kitchen-2')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v2/filter/facets?listing_type=product&category=Phones-Hash')->assertOk()->assertJsonPath('brands.0.value', 'campus-tech')->assertJsonPath('brands.0.count', 1);
+        $this->getJson('/api/v2/categories?listing_type=product')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.products_count', 2);
+        Schema::create('flash_deals', function (Blueprint $t) { $t->id(); $t->integer('status'); $t->integer('start_date'); $t->integer('end_date'); });
+        Schema::create('flash_deal_products', function (Blueprint $t) { $t->id(); $t->integer('flash_deal_id'); $t->integer('product_id'); $t->decimal('discount')->default(0); });
+        DB::table('flash_deals')->insert(['id' => 1, 'status' => 1, 'start_date' => time() - 60, 'end_date' => time() + 600]);
+        DB::table('flash_deal_products')->insert(['flash_deal_id' => 1, 'product_id' => $first]);
+        DB::table('products')->where('id', $first)->update(['todays_deal' => 1, 'discount' => 100, 'discount_start_date' => time() - 60, 'discount_end_date' => time() + 600]);
+        foreach (['todays-deals', 'flash-deals'] as $collection) {
+            $this->getJson('/api/v2/products/search?listing_type=product&collection='.$collection)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $first)->assertJsonPath('data.0.has_discount', true);
+        }
+        DB::table('products')->where('id', $first)->update(['discount_end_date' => time() - 1]);
+        $this->getJson('/api/v2/products/search?listing_type=product&collection=flash-deals')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_stuqet_can_recover_old_food_cart_lines_without_breaking_stufood(): void
+    {
+        $food = $this->food();
+        $this->postJson('/api/v2/carts/add', ['id' => $food, 'quantity' => 1, 'size' => 'Large'])->assertOk();
+        $this->postJson('/api/v2/carts?listing_type=product')->assertOk()->assertJsonCount(0, 'data')->assertJsonCount(1, 'excluded_food_ids');
+        $this->postJson('/api/v2/cart-summary?listing_type=product')->assertOk()->assertJsonPath('grand_total_value', 0);
+        $this->postJson('/api/v2/carts/add?listing_type=product', ['id' => $food, 'quantity' => 1])->assertUnprocessable()->assertJsonPath('code', 'product_only');
+        $line = DB::table('carts')->value('id');
+        $this->deleteJson('/api/v2/carts/'.$line)->assertOk();
+        $this->assertSame(0, DB::table('carts')->count());
+    }
+
     private function product(): int
     {
         $id = DB::table('products')->insertGetId(['user_id' => $this->customer->id, 'name' => 'Notebook', 'slug' => 'notebook']);
@@ -282,6 +335,7 @@ class CustomerAccountTest extends TestCase
         $input = ['address' => 'Campus gate', 'phone' => '+2348031234567', 'country_id' => 1, 'state_id' => 1, 'city_id' => 1];
         $this->postJson('/api/v2/user/shipping/create', $input)->assertJsonPath('result', true);
         $this->getJson('/api/v2/user/shipping/address')->assertOk()->assertJsonPath('data.0.city_name', 'Yaba');
+        $this->assertSame(1, (int) DB::table('addresses')->where('id', 1)->value('set_default'));
         $this->postJson('/api/v2/user/shipping/update', ['id' => 1] + $input)->assertJsonPath('result', true);
         $this->postJson('/api/v2/user/shipping/make_default', ['id' => 1])->assertJsonPath('result', true);
         $this->postJson('/api/v2/user/shipping/create', array_merge($input, ['city_id' => 999]))->assertUnprocessable();

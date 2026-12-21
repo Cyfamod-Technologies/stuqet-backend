@@ -73,7 +73,7 @@
                                 <label class="col-from-label">{{translate('MAIL FROM ADDRESS')}}</label>
                             </div>
                             <div class="col-md-9">
-                                <input type="email" class="form-control" name="MAIL_FROM_ADDRESS" value="{{  env('MAIL_FROM_ADDRESS') }}" placeholder="{{ translate('MAIL FROM ADDRESS') }}">
+                                <input type="email" class="form-control" name="MAIL_FROM_ADDRESS" value="{{  get_setting('mail_from_address') ?: config('mail.from.address') }}" placeholder="{{ translate('MAIL FROM ADDRESS') }}">
                             </div>
                         </div>
                         <div class="form-group row">
@@ -82,7 +82,7 @@
                                 <label class="col-from-label">{{translate('MAIL FROM NAME')}}</label>
                             </div>
                             <div class="col-md-9">
-                                <input type="text" class="form-control" name="MAIL_FROM_NAME" value="{{  env('MAIL_FROM_NAME') }}" placeholder="{{ translate('MAIL FROM NAME') }}">
+                                <input type="text" class="form-control" name="MAIL_FROM_NAME" value="{{  get_setting('mail_from_name') ?: config('mail.from.name') }}" placeholder="{{ translate('MAIL FROM NAME') }}">
                             </div>
                         </div>
                     </div>

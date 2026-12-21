@@ -12,10 +12,12 @@ mkdir -p storage/logs \
          storage/framework/cache \
          storage/framework/sessions \
          storage/framework/views \
-         bootstrap/cache
+         bootstrap/cache \
+         public/uploads/all
 
 chmod -R 775 storage bootstrap/cache
-chown -R www-data:www-data storage bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache public/uploads
+chmod 755 public/uploads public/uploads/all
 
 # Composer install (if vendor is missing)
 # if [ ! -d vendor ]; then

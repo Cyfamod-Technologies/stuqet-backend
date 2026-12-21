@@ -56,129 +56,62 @@ class SellerFileUploadController extends Controller
 
     public function upload(Request $request)
     {
+        abort_unless($request->user()?->user_type === 'seller', 403);
         $request->validate(['aiz_file' => 'required|file|max:10240']);
-        $type = array(
-            "jpg" => "image",
-            "jpeg" => "image",
-            "png" => "image",
-            "svg" => "image",
-            "webp" => "image",
-            "gif" => "image",
-            "mp4" => "video",
-            "mpg" => "video",
-            "mpeg" => "video",
-            "webm" => "video",
-            "ogg" => "video",
-            "avi" => "video",
-            "mov" => "video",
-            "flv" => "video",
-            "swf" => "video",
-            "mkv" => "video",
-            "wmv" => "video",
-            "wma" => "audio",
-            "aac" => "audio",
-            "wav" => "audio",
-            "mp3" => "audio",
-            "zip" => "archive",
-            "rar" => "archive",
-            "7z" => "archive",
-            "doc" => "document",
-            "txt" => "document",
-            "docx" => "document",
-            "pdf" => "document",
-            "csv" => "document",
-            "xml" => "document",
-            "ods" => "document",
-            "xlr" => "document",
-            "xls" => "document",
-            "xlsx" => "document"
-        );
-        if (auth()->user()->user_type == 'seller') {
-            if ($request->hasFile('aiz_file')) {
-                $upload = new Upload;
-                $extension = strtolower($request->file('aiz_file')->getClientOriginalExtension());
-
-                if (
-                    env('DEMO_MODE') == 'On' &&
-                    isset($type[$extension]) &&
-                    $type[$extension] == 'archive'
-                ) {
-                    return $this->failed(translate('File has been inserted successfully'));
-                }
-
-                if (isset($type[$extension])) {
-                    $upload->file_original_name = null;
-                    $arr = explode('.', $request->file('aiz_file')->getClientOriginalName());
-                    for ($i = 0; $i < count($arr) - 1; $i++) {
-                        if ($i == 0) {
-                            $upload->file_original_name .= $arr[$i];
-                        } else {
-                            $upload->file_original_name .= "." . $arr[$i];
-                        }
+        $file = $request->file('aiz_file');
+        $extension = strtolower($file->getClientOriginalExtension());
+        $types = [
+            'jpg' => 'image', 'jpeg' => 'image', 'png' => 'image', 'svg' => 'image', 'webp' => 'image', 'gif' => 'image',
+            'mp4' => 'video', 'mpg' => 'video', 'mpeg' => 'video', 'webm' => 'video', 'ogg' => 'video', 'avi' => 'video', 'mov' => 'video', 'mkv' => 'video',
+            'mp3' => 'audio', 'wav' => 'audio', 'aac' => 'audio', 'wma' => 'audio',
+            'zip' => 'archive', 'rar' => 'archive', '7z' => 'archive',
+            'pdf' => 'document', 'doc' => 'document', 'docx' => 'document', 'txt' => 'document', 'csv' => 'document', 'xls' => 'document', 'xlsx' => 'document', 'ods' => 'document',
+        ];
+        if (!isset($types[$extension])) throw \Illuminate\Validation\ValidationException::withMessages(['aiz_file' => 'Unsupported file type.']);
+        $contents = file_get_contents($file->getRealPath());
+        $mime = $file->getMimeType();
+        if ($types[$extension] === 'image') {
+            if ($extension === 'svg') {
+                $contents = (new \enshrined\svgSanitize\Sanitizer)->sanitize($contents);
+                if (!$contents) throw \Illuminate\Validation\ValidationException::withMessages(['aiz_file' => 'Choose a valid image.']);
+                $mime = 'image/svg+xml';
+            } else {
+                if (@getimagesize($file->getRealPath()) === false) throw \Illuminate\Validation\ValidationException::withMessages(['aiz_file' => 'Choose a valid image.']);
+                if (get_setting('disable_image_optimization') != 1) {
+                    try {
+                        $image = Image::make($file->getRealPath());
+                        $image->resize(1500, 1500, function ($constraint) { $constraint->aspectRatio(); $constraint->upsize(); });
+                        $contents = (string) $image->encode($extension);
+                    } catch (\Throwable $e) {
+                        // Original validated image remains usable when an optional image driver is unavailable.
+                        \Log::debug('Seller image optimization skipped', ['reason' => $e->getMessage()]);
                     }
-
-                    $path = $request->file('aiz_file')->store('uploads/all', 'local');
-                    $localPath = Storage::disk('local')->path($path);
-                    $size = $request->file('aiz_file')->getSize();
-
-                    // Return MIME type ala mimetype extension
-                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-
-                    // Get the MIME type of the file
-                    $file_mime = finfo_file($finfo, $localPath);
-
-                    if ($type[$extension] == 'image' && get_setting('disable_image_optimization') != 1) {
-                        try {
-                            $img = Image::make($request->file('aiz_file')->getRealPath())->encode();
-                            $height = $img->height();
-                            $width = $img->width();
-                            if ($width > $height && $width > 1500) {
-                                $img->resize(1500, null, function ($constraint) {
-                                    $constraint->aspectRatio();
-                                });
-                            } elseif ($height > 1500) {
-                                $img->resize(null, 800, function ($constraint) {
-                                    $constraint->aspectRatio();
-                                });
-                            }
-                            $img->save($localPath);
-                            clearstatcache();
-                            $size = $img->filesize();
-                        } catch (\Exception $e) {
-                            //dd($e);
-                        }
-                    }
-
-                    if (env('FILESYSTEM_DRIVER') == 's3') {
-                        Storage::disk('s3')->put(
-                            $path,
-                            file_get_contents($localPath),
-                            [
-                                'visibility' => 'public',
-                                'ContentType' =>  $extension == 'svg' ? 'image/svg+xml' : $file_mime
-                            ]
-                        );
-                        if ($arr[0] != 'updates') {
-                            unlink($localPath);
-                        }
-                    }
-
-                    $upload->extension = $extension;
-                    $upload->file_name = $path;
-                    $upload->user_id = Auth::user()->id;
-                    $upload->type = $type[$upload->extension];
-                    $upload->file_size = $size;
-                    $upload->save();
                 }
-                if (!isset($upload->id)) {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['aiz_file' => 'Unsupported file type.']);
-                }
-                return response()->json(['result' => true, 'id' => $upload->id, 'url' => uploaded_asset($upload->id), 'message' => translate('File has been inserted successfully')]);
-            }else{
-                return $this->failed(translate("Upload file is missing"));
             }
         }
-        return $this->failed(translate("You can't upload the file"));
+        $disk = null;
+        $path = 'uploads/all/'.\Illuminate\Support\Str::uuid().'.'.$extension;
+        $written = false;
+        try {
+            $disk = Storage::disk(config('filesystems.default', 'local'));
+            if (!$disk->put($path, $contents, ['visibility' => 'public', 'ContentType' => $mime])) throw new \RuntimeException('Upload storage write failed.');
+            $written = true;
+            $upload = new Upload;
+            $upload->file_original_name = pathinfo(basename($file->getClientOriginalName()), PATHINFO_FILENAME);
+            $upload->extension = $extension;
+            $upload->file_name = $path;
+            $upload->user_id = $request->user()->id;
+            $upload->type = $types[$extension];
+            $upload->file_size = strlen($contents);
+            $upload->save();
+            return response()->json(['result' => true, 'id' => $upload->id, 'url' => uploaded_asset($upload->id), 'message' => 'File uploaded successfully.']);
+        } catch (\Throwable $e) {
+            if ($written) {
+                try { $disk->delete($path); } catch (\Throwable $cleanupError) { report($cleanupError); }
+            }
+            report($e);
+            return response()->json(['result' => false, 'code' => 'upload_unavailable', 'message' => 'We could not save the file. Please try again.'], 503);
+        }
     }
 
     public function destroy($id)

@@ -13,6 +13,14 @@ class ApiSellerProductRequest extends ProductRequest
     {
         $this->merge(['listing_type' => $this->input('listing_type') ?: $this->user()?->shop?->business_category ?: 'product']);
         $type = $this->input('listing_type') ?: $this->user()?->shop?->business_category;
+        if ($type === 'product' && $this->input('button') === 'draft') {
+            $this->merge([
+                'name' => $this->input('name') ?: 'Untitled product', 'unit' => $this->input('unit') ?: 'Pc',
+                'min_qty' => $this->input('min_qty') ?: 1, 'unit_price' => $this->input('unit_price') ?: 0,
+                'current_stock' => $this->input('current_stock') ?: 0, 'category_ids' => $this->input('category_ids') ?: [],
+                'category_id' => $this->input('category_id') ?: null,
+            ]);
+        }
         if ($type !== 'food') {
             return;
         }
@@ -38,6 +46,13 @@ class ApiSellerProductRequest extends ProductRequest
     public function rules()
     {
         $rules = parent::rules();
+        if ($this->input('listing_type') === 'product' && $this->input('button') === 'draft') {
+            $rules['category_ids'] = 'present|array';
+            $rules['category_id'] = 'nullable|integer|exists:categories,id';
+            $rules['unit_price'] = 'required|numeric|min:0';
+            $rules['discount'] = 'nullable|numeric|min:0';
+        }
+
         $rules['listing_type'] = ['required', \Illuminate\Validation\Rule::in([$this->user()?->shop?->business_category ?: 'product'])];
         if ($this->input('listing_type') === 'food') {
             $rules['unit_price'] = 'required|numeric|gt:0';

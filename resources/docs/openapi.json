@@ -1496,6 +1496,9 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "listing_type": {
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                    },
                                     "temp_user_id": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
@@ -1640,6 +1643,9 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "listing_type": {
+                                        "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                                    },
                                     "temp_user_id": {
                                         "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
                                     },
@@ -5919,6 +5925,45 @@
                 }
             }
         },
+        "/api/v2/filter/facets": {
+            "get": {
+                "tags": [
+                    "Customer and shared"
+                ],
+                "summary": "Facets",
+                "operationId": "get_api_v2_filter_facets_58e08184",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    },
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
         "/api/v2/flash-deal-products/{id}": {
             "get": {
                 "tags": [
@@ -9141,6 +9186,14 @@
                     },
                     {
                         "name": "digital",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": "Read by the controller; type and conditional requirements must be checked for this workflow."
+                        }
+                    },
+                    {
+                        "name": "listing_type",
                         "in": "query",
                         "required": false,
                         "schema": {
@@ -13266,6 +13319,10 @@
                                     "description": {
                                         "type": "string"
                                     },
+                                    "discount": {
+                                        "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): discount = nullable|numeric|min:0.",
+                                        "type": "number"
+                                    },
                                     "discount_type": {
                                         "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): discount_type = sometimes|in:amount,percent."
                                     },
@@ -14526,6 +14583,10 @@
                                     },
                                     "description": {
                                         "type": "string"
+                                    },
+                                    "discount": {
+                                        "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): discount = nullable|numeric|min:0.",
+                                        "type": "number"
                                     },
                                     "discount_type": {
                                         "description": "Declared in FormRequest rules; requirements may depend on the listing type or authenticated user. Validation declaration (may be conditional): discount_type = sometimes|in:amount,percent."
@@ -16708,6 +16769,46 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/api/v2/storefront/content/{page}": {
+            "get": {
+                "tags": [
+                    "Customer and shared"
+                ],
+                "summary": "Show",
+                "operationId": "get_api_v2_storefront_content_page_8d77dd0c",
+                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "security": [
+                    {
+                        "SystemKey": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "path",
+                        "required": true,
+                        "description": "Resource identifier; use the identifier expected by this endpoint.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
                     }
                 }
             }

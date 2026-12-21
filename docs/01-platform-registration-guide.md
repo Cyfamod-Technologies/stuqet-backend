@@ -415,3 +415,29 @@ Paystack, wallet and cash flows serve mobile too. See
 payloads and response shapes. Food checkout resolves saved location IDs into its
 existing order shipping snapshot so admin order/invoice rendering receives country,
 state and city names. No additional location columns or integration setup is needed.
+
+## Stuqet web QA follow-up (2026-12-21)
+
+Stuqet web catalog, cart and checkout requests explicitly send `listing_type=product`.
+The shared backend preserves Stufood's existing food-cart contract when that selector
+is absent or `food`. Product cart reads exclude existing food lines and return owned
+`excluded_food_ids` so the shopper can remove legacy food lines using the existing
+cart deletion endpoint. Product cart additions reject food IDs.
+
+Seller registration challenge email entries now include Unix-second `expires_at`
+and `resend_available_at` values. Clients stop challenge status polling after the
+confirmation returns an authenticated session; a consumed challenge is not a login
+failure. Customer account-email codes expire after ten minutes as stated in email.
+
+Verification and password-reset notifications share a contextual branded template.
+The admin SMTP screen's From Address and From Name are persisted in existing
+business settings (`mail_from_address`, `mail_from_name`) for these notifications,
+with configured SMTP sender fallback. Changing sender identity does not replace the
+existing SMTP transport or provision/authorize a sending domain.
+
+Apply `2026_12_21_000001_support_product_drafts_and_address_recipients.php` before
+using uncategorized product drafts or `recipient_name` on saved addresses. Drafts
+remain unpublished; publishing still requires valid product fields. Address recipient
+names are optional and fall back to the account name for existing records. The first
+address becomes default under a user-row transaction lock; subsequent addresses do
+not replace a chosen default. Country/state/city IDs retain the existing hierarchy.

@@ -73,6 +73,27 @@ class SellerFoodApiTest extends TestCase
         return app(FoodProductController::class)->updateAvailability($request, $id, app(ProductService::class), app(FoodAvailability::class));
     }
 
+    public function test_product_draft_accepts_incomplete_fields_but_publishing_does_not(): void
+    {
+        $user = (new User)->forceFill(['id' => 5, 'user_type' => 'seller']);
+        $user->setRelation('shop', (new Shop)->forceFill(['business_category' => 'product']));
+        $this->actingAs($user);
+        $request = ApiSellerProductRequest::create('/', 'POST', ['button' => 'draft']);
+        $request->setUserResolver(fn () => $user);
+        $prepare = new \ReflectionMethod($request, 'prepareForValidation');
+        $prepare->setAccessible(true);
+        $prepare->invoke($request);
+        $validator = Validator::make($request->all(), $request->rules());
+        $this->assertFalse($validator->fails(), json_encode($validator->errors()->toArray()));
+        $this->assertNull($request->category_id);
+        $this->assertSame('Untitled product', $request->name);
+        $request->merge(['button' => 'publish']);
+        $validator = Validator::make($request->all(), $request->rules());
+        $this->assertTrue($validator->fails());
+        $this->assertArrayHasKey('category_id', $validator->errors()->toArray());
+        $this->assertArrayHasKey('unit_price', $validator->errors()->toArray());
+    }
+
     public function test_unlimited_food_stock_is_created_with_a_purchasable_quantity(): void
     {
         $product = $this->product();

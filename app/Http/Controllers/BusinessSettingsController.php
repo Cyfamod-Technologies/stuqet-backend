@@ -351,9 +351,19 @@ class BusinessSettingsController extends Controller
      */
     public function env_key_update(Request $request)
     {
+        $request->validate(['MAIL_FROM_ADDRESS' => 'sometimes|nullable|email|max:255', 'MAIL_FROM_NAME' => 'sometimes|nullable|string|max:255']);
         foreach ($request->types as $key => $type) {
-            $this->overWriteEnvFile($type, $request[$type]);
+            if (in_array($type, ['MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME'], true)) {
+                // Sender identity must remain editable when runtime env is managed by the host.
+                $setting = BusinessSetting::where('type', strtolower($type))->first() ?? new BusinessSetting;
+                $setting->type = strtolower($type);
+                $setting->value = $request[$type];
+                $setting->save();
+            } else {
+                $this->overWriteEnvFile($type, $request[$type]);
+            }
         }
+        \Illuminate\Support\Facades\Cache::forget('business_settings');
 
         flash(translate("Settings updated successfully"))->success();
         return back();

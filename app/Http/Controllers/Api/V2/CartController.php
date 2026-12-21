@@ -14,15 +14,15 @@ class CartController extends Controller
 {
     public function summary(Request $request)
     {
-        if (Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) {
+        if (Cart::forListingType($request->listing_type)->where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) {
             return response()->json(['result' => false, 'code' => 'use_food_cart',
                 'message' => 'Use GET /api/v2/carts and GET /api/v2/checkout/preview for food totals.'], 422);
         }
         // $user  = auth()->user();
         $user  = $request->user_id != null ? User::where('id', $request->user_id)->first() : null;
         $items = ($user != null) ?
-                Cart::where('user_id', $user->id)->active()->get() :
-                ($request->has('temp_user_id') ? Cart::where('temp_user_id', $request->temp_user_id)->active()->get() : collect() );
+                Cart::forListingType($request->listing_type)->where('user_id', $user->id)->active()->get() :
+                ($request->has('temp_user_id') ? Cart::forListingType($request->listing_type)->where('temp_user_id', $request->temp_user_id)->active()->get() : collect() );
 
         if ($items->isEmpty()) {
             return response()->json([
@@ -82,8 +82,8 @@ class CartController extends Controller
         $user_id = $request->user_id;
         $temp_user_id = $request->temp_user_id;
         $items  = ($user_id != null) ?
-                    Cart::where('user_id', $user_id)->active()->get() :
-                    ($temp_user_id != null ? Cart::where('temp_user_id', $temp_user_id)->active()->get() : [] );
+                    Cart::forListingType($request->listing_type)->where('user_id', $user_id)->active()->get() :
+                    ($temp_user_id != null ? Cart::forListingType($request->listing_type)->where('temp_user_id', $temp_user_id)->active()->get() : [] );
 
         return response()->json([
             'count' => sizeof($items),
@@ -93,13 +93,13 @@ class CartController extends Controller
 
     public function getList(Request $request)
     {
-        if ($request->listing_type === 'food' || Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return response()->json(['result' => true, 'food_cart' => app(\App\Services\FoodCart::class)->view()]);
+        if ($request->listing_type === 'food' || Cart::forListingType($request->listing_type)->where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists()) return response()->json(['result' => true, 'food_cart' => app(\App\Services\FoodCart::class)->view()]);
         $user_id = $request->user_id;
         $temp_user_id = $request->temp_user_id;
 
         $owner_ids = ($user_id != null) ?
-            Cart::where('user_id', $user_id)->active()->select('owner_id')->groupBy('owner_id')->pluck('owner_id')->toArray() :
-            ($temp_user_id != null ? Cart::where('temp_user_id', $temp_user_id)->active()->select('owner_id')->groupBy('owner_id')->pluck('owner_id')->toArray() : [] );
+            Cart::forListingType($request->listing_type)->where('user_id', $user_id)->active()->select('owner_id')->groupBy('owner_id')->pluck('owner_id')->toArray() :
+            ($temp_user_id != null ? Cart::forListingType($request->listing_type)->where('temp_user_id', $temp_user_id)->active()->select('owner_id')->groupBy('owner_id')->pluck('owner_id')->toArray() : [] );
 
 
         $currency_symbol = currency_symbol();
@@ -110,12 +110,13 @@ class CartController extends Controller
             foreach ($owner_ids as $owner_id) {
                 $shop = array();
                 $shop_items_raw_data = ($user_id != null) ?
-                    Cart::where('user_id', $user_id)->where('owner_id', $owner_id)->active()->get()->toArray() :
-                    ($temp_user_id != null ? Cart::where('temp_user_id', $temp_user_id)->where('owner_id', $owner_id)->active()->get()->toArray() : [] );
+                    Cart::forListingType($request->listing_type)->where('user_id', $user_id)->where('owner_id', $owner_id)->active()->get()->toArray() :
+                    ($temp_user_id != null ? Cart::forListingType($request->listing_type)->where('temp_user_id', $temp_user_id)->where('owner_id', $owner_id)->active()->get()->toArray() : [] );
                 $shop_items_data = array();
                 if (!empty($shop_items_raw_data)) {
                     foreach ($shop_items_raw_data as $shop_items_raw_data_item) {
                         $product = Product::where('id', $shop_items_raw_data_item["product_id"])->first();
+                        if (!$product || !$product->stocks->contains('variant', $shop_items_raw_data_item['variation'] ?? '')) continue;
                         $price = cart_product_price($shop_items_raw_data_item, $product, false, false) * intval($shop_items_raw_data_item["quantity"]);
                         $tax = cart_product_tax($shop_items_raw_data_item, $product, false);
                         $gst = cart_product_gst($shop_items_raw_data_item, $product, false);
@@ -166,14 +167,16 @@ class CartController extends Controller
 
         return response()->json([
             "grand_total" => single_price($grand_total),
+            'excluded_food_ids' => $request->listing_type === 'product' ? Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->pluck('id') : [],
             "data" => $shops
         ]);
     }
 
     public function add(Request $request)
     {
+        if ($request->listing_type === 'product' && !Product::whereKey($request->id)->where('listing_type', 'product')->exists()) return response()->json(['result' => false, 'code' => 'product_only', 'message' => 'This item is available in Stufood. Stuqet sells products.'], 422);
         if (Product::whereKey($request->id)->where('listing_type', 'food')->exists()) return app(\App\Services\FoodCart::class)->add($request);
-        abort_if(Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists(), 409, 'Clear the food cart before adding a product.');
+        abort_if($request->listing_type !== 'product' && Cart::where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->exists(), 409, 'Clear the food cart before adding a product.');
         $user_id =  $request->user_id != null ? $request->user_id : null;
         $temp_user_id =   $request->temp_user_id != null ? $request->temp_user_id : null;
         if($user_id != null) {

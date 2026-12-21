@@ -28,6 +28,12 @@ class Cart extends Model
         return $this->belongsTo(Address::class);
     }
 
+    public function scopeForListingType($query, $type)
+    {
+        return in_array($type, ['product', 'food', 'service'], true)
+            ? $query->whereHas('product', fn ($q) => $q->where('listing_type', $type)) : $query;
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 1);

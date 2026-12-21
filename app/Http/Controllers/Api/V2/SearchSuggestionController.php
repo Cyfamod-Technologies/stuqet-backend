@@ -14,6 +14,20 @@ class SearchSuggestionController extends Controller
     public function getList(Request $request)
     {
         $request->validate(['listing_type' => 'nullable|in:food,product,service', 'school_id' => 'nullable|integer|min:1']);
+        if ($request->listing_type === 'product') {
+            $query = \App\Support\PublicProductQuery::apply(filter_products(Product::query()), $request);
+            $term = trim((string) $request->query_key);
+            $matched = clone $query;
+            if ($term !== '') $matched->where('name', 'like', '%'.$term.'%');
+            $products = $matched->orderByDesc('num_of_sale')->limit(10)->get();
+            if ($products->isEmpty() && $term !== '') {
+                $ids = \App\Support\PublicProductQuery::similarIds($query, $term);
+                $products = (clone $query)->whereIn('products.id', $ids)->limit(10)->get();
+            }
+            return $products->unique(fn ($p) => strtolower($p->name))->map(fn ($p) => [
+                'id' => $p->id, 'query' => $p->name, 'count' => (int) $p->num_of_sale, 'type' => 'product', 'type_string' => 'Product',
+            ])->values();
+        }
         $query_key = $request->query_key;
         $type = $request->type;
 

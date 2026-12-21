@@ -23,6 +23,7 @@ class AddressCollection extends ResourceCollection
 
                 return [
                     'id'      => (int) $data->id,
+                    'recipient_name' => $data->recipient_name ?: $data->user?->name,
                     'user_id' => (int) $data->user_id,
                     'label' => $data->label,
                     'address' => $data->address,

@@ -148,7 +148,7 @@ class SellerEmailVerification
     {
         $emails = [];
         foreach ($this->targets($user) as $purpose => $email) {
-            $emails[] = ['purpose' => $purpose, 'email' => $email, 'verified' => $this->verified($user, $purpose)];
+            $emails[] = ['purpose' => $purpose, 'email' => $email, 'verified' => $this->verified($user, $purpose), 'expires_at' => $state['codes'][$purpose]['expires_at'] ?? null, 'resend_available_at' => isset($state['codes'][$purpose]['sent_at']) ? $state['codes'][$purpose]['sent_at'] + 60 : null];
         }
         return ['result' => true, 'code' => 'verification_required', 'verification_token' => $token, 'emails' => $emails, 'delivery_failed' => in_array(true, array_column($state['codes'], 'delivery_failed'), true)];
     }
