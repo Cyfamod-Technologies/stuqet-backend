@@ -7,6 +7,14 @@ use App\Traits\PreventDemoModeChanges;
 
 class OrderDetail extends Model
 {
+    protected static function booted(): void
+    {
+        static::addGlobalScope('seller_platform', function ($q) {
+            $context = app(\App\Support\SellerShopContext::class);
+            if ($context->shopId) { $q->whereHas('order'); }
+        });
+    }
+
     use PreventDemoModeChanges;
     protected $casts = ['food_selection' => 'array'];
 

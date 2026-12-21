@@ -14,6 +14,11 @@ class Shop extends Model
 
   protected static function booted(): void
   {
+        static::addGlobalScope('seller_platform', function ($q) {
+            $context = app(\App\Support\SellerShopContext::class);
+            if ($context->shopId) { $q->where('shops.business_category', $context->category); }
+        });
+
     static::saved(function (Shop $shop) {
       if ($shop->wasChanged(['verification_status', 'user_id'])) {
         \Illuminate\Support\Facades\Cache::forget('verified_sellers_id');

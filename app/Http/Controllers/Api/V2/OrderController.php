@@ -113,6 +113,7 @@ class OrderController extends Controller
 
         foreach ($seller_products as $seller_product) {
             $order = new Order;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'shop_id')) $order->shop_id = Product::find(array_values($seller_product)[0]['product_id'])?->seller_shop?->id;
             $order->combined_order_id = $combined_order->id;
             $order->user_id = $user->id;
             $order->shipping_address = $combined_order->shipping_address;

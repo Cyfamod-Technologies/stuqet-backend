@@ -84,7 +84,7 @@ class ReviewController extends Controller
             $product->save();
 
             if($product->added_by == 'seller' && $product->user?->shop){
-                $seller = $product->user->shop;
+                $seller = $product->seller_shop;
                 $seller->rating = (($seller->rating*$seller->num_of_reviews)+$review->rating)/($seller->num_of_reviews + 1);
                 $seller->num_of_reviews += 1;
                 $seller->save();

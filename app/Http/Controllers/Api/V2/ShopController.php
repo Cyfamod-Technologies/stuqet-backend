@@ -18,7 +18,7 @@ class ShopController extends Controller
 {
     public function index(Request $request)
     {
-        $shop_query = Shop::withCount(['products' => fn ($q) => \App\Support\PublicProductQuery::apply(filter_products($q), $request), 'followers'])->withExists(['followers as is_following' => fn ($query) => $query->where('user_id', auth()->id() ?? 0)]);
+        $shop_query = Shop::withCount(['products' => fn ($q) => \App\Support\PublicProductQuery::apply(filter_products($q->whereColumn('products.listing_type', 'shops.business_category')), $request), 'followers'])->withExists(['followers as is_following' => fn ($query) => $query->where('user_id', auth()->id() ?? 0)]);
 
         $request->validate(['business_category' => 'nullable|in:food,product,service', 'school_id' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:50']);
         if ($request->filled('business_category')) $shop_query->where('business_category', $request->business_category);
@@ -29,7 +29,7 @@ class ShopController extends Controller
             SearchUtility::store($request->name);
         }
 
-        return ShopPublicResource::collection($shop_query->with('school')->whereIn('user_id', verified_sellers_id())->paginate(PublicProductQuery::pageSize($request)));
+        return ShopPublicResource::collection($shop_query->with('school')->where('shops.verification_status', 1)->paginate(PublicProductQuery::pageSize($request)));
 
         //remove this , this is for testing
         //return new ShopCollection($shop_query->paginate(10));
@@ -37,7 +37,7 @@ class ShopController extends Controller
 
     public function info($id)
     {
-        $query = Shop::with('school')->withCount(['followers', 'products' => fn ($q) => \App\Support\PublicProductQuery::apply(filter_products($q), request())]);
+        $query = Shop::where('shops.verification_status', 1)->with('school')->withCount(['followers', 'products' => fn ($q) => \App\Support\PublicProductQuery::apply(filter_products($q->whereColumn('products.listing_type', 'shops.business_category')), request())]);
         $shop = ctype_digit((string) $id) ? $query->findOrFail($id) : $query->where('slug', $id)->firstOrFail();
         $shop->is_following = auth()->check() && $shop->followers()->where('user_id', auth()->id())->exists();
         return new ShopPublicResource($shop);
@@ -45,13 +45,13 @@ class ShopController extends Controller
 
     public function shopOfUser($id)
     {
-        return new ShopCollection(Shop::where('user_id', $id)->get());
+        return new ShopCollection(Shop::where('user_id', $id)->where('verification_status', 1)->get());
     }
 
     private function shopProducts($id, string $mode)
     {
-        $shop = Shop::findOrFail($id);
-        $query = Product::where('user_id', $shop->user_id)->where('published', 1);
+        $shop = Shop::where('verification_status', 1)->findOrFail($id);
+        $query = Product::where('user_id', $shop->user_id)->where('listing_type', $shop->business_category)->where('published', 1);
         if ($mode === 'featured') $query->where('seller_featured', 1);
         $query->orderBy($mode === 'top' ? 'num_of_sale' : 'created_at', 'desc');
         return new ProductMiniCollection(PublicProductQuery::apply(filter_products($query), request())->paginate(PublicProductQuery::pageSize(request())));

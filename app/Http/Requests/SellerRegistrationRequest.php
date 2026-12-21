@@ -67,7 +67,7 @@ class SellerRegistrationRequest extends FormRequest
             'name.max'              => translate('Max 255 characters'),
             'email.required'        => translate('Email is required'),
             'email.email'           => translate('Please type a valid email'),
-            'email.unique'          => translate('Email should be unique'),
+            'email.unique'          => 'This email is already registered. Log in with your existing account to set up your shop.',
             'email.max'             => translate('Max 255 characters'),
             'password.required'     => translate('Password is required'),
             'password.string'       => translate('Password should be string type'),

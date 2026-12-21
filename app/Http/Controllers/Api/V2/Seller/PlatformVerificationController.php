@@ -25,6 +25,10 @@ class PlatformVerificationController extends Controller
         $this->input($request);
         return $service->handle($request->verification_token, $request->platform, 'resend');
     }
+    public function onboardingComplete(Request $request, SellerPlatformVerification $service)
+    {
+        return $service->complete($request->user(), $request);
+    }
     public function onboardingStatus(Request $request, SellerPlatformVerification $service)
     {
         return response()->json($service->status($request->user()));

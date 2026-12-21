@@ -36,6 +36,9 @@ class ApiDocumentationTest extends TestCase
         $this->assertArrayNotHasKey('food_selection', $add);
         $confirmed = $paths['/api/v2/seller/platform/verification/confirm']['post']['responses'][200]['content']['application/json']['example'];
         $this->assertTrue($confirmed['onboarding_required']);
+        $complete = $paths['/api/v2/seller/platform/onboarding-complete']['post'];
+        $this->assertFalse($complete['responses'][200]['content']['application/json']['example']['onboarding_required']);
+        $this->assertArrayHasKey('shop_name', $complete['requestBody']['content']['application/json']['schema']['properties']);
     }
 
     public function test_documentation_and_specification_are_available_without_api_credentials(): void

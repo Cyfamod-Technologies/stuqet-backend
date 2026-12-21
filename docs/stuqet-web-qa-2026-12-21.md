@@ -60,3 +60,43 @@ Local validation: 156 backend tests / 1,904 assertions on isolated SQLite with f
 ExampleTest expects the deliberately disabled legacy homepage to return 200; it is
 excluded from the application regression run. Browser/device performance, 375px
 layouts, real email delivery and production upload storage remain release checks.
+
+## TSK 00274 — existing seller joins the food platform
+
+Implemented locally in backend and `stufood-mobile`; no deployment/store submission
+or live-device claim. Destination account-email proof is followed by a native shop
+setup form, not the previous dead end. Resumed login opens the same form. Completion
+creates/selects an owned destination shop on the same account and returns full
+shop-bound access; the original shop/session remain intact. Existing-email signup
+now points to Log in with the existing credentials.
+
+The server binds selection to token abilities, validates exact-email proof, serializes
+creation under a user-row lock and preserves destination settings on retries. It
+constrains shop, listing, order/detail, refund, commission, payment and withdrawal
+queries before route bindings. Public shop approval and food cart/checkout resolve
+the matching category, so the original product shop's approval/bank/shipping values
+do not carry over implicitly. Account addresses/support/notifications stay shared.
+
+Deploy `2026_12_21_000002_activate_seller_platform_shops.php` through the existing
+Docker `migrate:local --force` step before releasing the mobile flow. It links old
+orders/payments/withdrawals and existing seller tokens to their original shop without
+rotating tokens. Duplicate shops for one owner/category stop migration for explicit
+resolution. New destination shops remain unapproved for customer visibility; food
+shops start with cash enabled and existing shop cash choices remain unchanged.
+Existing canonical student email ownership is reused, never reassigned.
+
+Tests cover both join directions, original user/session preservation, incomplete
+sessions, wrong-platform/foreign-shop selection, completion retries, changed email,
+shop settings/listing/order/payment/withdrawal isolation, legacy migration ownership,
+duplicate migration rejection, unapproved public visibility and food-cart attribution.
+The complete API payload/response examples are in the generated OpenAPI and
+`docs/mobile-api-reference.md`. Mobile formatting/lint/types and both Expo exports
+were checked. Real OTP delivery, install/cold-start behavior and deployed database
+migration remain release QA. Both mobile release records are Draft; no release was
+submitted.
+
+TSK 00274 local validation: 162 backend tests / 2,022 assertions passed (excluding
+the existing legacy-homepage ExampleTest); the final commerce edits also passed
+27 customer API tests / 239 assertions. Mobile format, lint, TypeScript and both
+customer/vendor Expo exports passed. Existing Expo Router export-resolution warnings
+used its file-resolution fallback; no native install or store build was performed.

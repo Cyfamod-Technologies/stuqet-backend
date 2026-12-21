@@ -44,6 +44,7 @@ class WithdrawRequestController extends Controller
             }
             $withdrawal = new SellerWithdrawRequest;
             $withdrawal->user_id = $user->id;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('seller_withdraw_requests', 'shop_id')) $withdrawal->shop_id = $shop->id;
             $withdrawal->amount = $input['amount'];
             $withdrawal->message = $input['message'] ?? '';
             $withdrawal->status = 0;

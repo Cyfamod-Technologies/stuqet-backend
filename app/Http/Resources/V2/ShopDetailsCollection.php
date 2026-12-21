@@ -14,7 +14,7 @@ class ShopDetailsCollection extends JsonResource
             'id' => $this->id,
             'slug' => $this->slug,
             'review_count' => (int) $this->num_of_reviews,
-            'products_count' => $this->user->products()->count(),
+            'products_count' => $this->user->products()->where('listing_type', $this->business_category)->count(),
             'followers' => (int) ($this->followers_count ?? 0),
             'is_following' => (bool) $this->is_following,
             'user_id' => intval($this->user_id) ,
@@ -53,7 +53,7 @@ class ShopDetailsCollection extends JsonResource
             'verified_img'=> $this->verification_status==1?static_asset("assets/img/verified.png"):static_asset("assets/img/non_verified.png"),
             'verify_text'=> $this->verification_status==1?translate("Verified seller"):translate("Non-Verified seller"),
             'email'=> $this->user->email,
-            'products'=> $this->user->products()->count(),
+            'products'=> $this->user->products()->where('listing_type', $this->business_category)->count(),
             'orders'=> $this->user->seller_orders()->where("delivery_status","delivered")->count(),
             'sales'=>format_price( $this->user->seller_sales()->where("payment_status","paid")->sum('price'),true),
         ];

@@ -25,7 +25,7 @@ class PublicProductQuery
         if ($request->boolean('in_stock')) $query->whereHas('stocks', fn ($q) => $q->where('qty', '>', 0));
         if ($request->filled('shops')) {
             $shops = array_filter(explode(',', $request->shops));
-            $query->whereHas('user.shop', fn ($q) => $q->whereIn('slug', $shops)->orWhereIn('id', array_filter($shops, 'ctype_digit')));
+            $query->whereHas('user.shops', fn ($q) => $q->whereColumn('shops.business_category', 'products.listing_type')->where(fn ($q) => $q->whereIn('slug', $shops)->orWhereIn('id', array_filter($shops, 'ctype_digit'))));
         }
         if ($request->collection === 'todays-deals') $query->where('todays_deal', 1)->where('discount', '>', 0)
             ->where(fn ($q) => $q->whereNull('discount_start_date')->orWhere('discount_start_date', '<=', time()))
@@ -38,7 +38,7 @@ class PublicProductQuery
 
         if (!empty($input['school_id'])) {
             $school = $input['school_id'];
-            $query->where(fn ($q) => $q->where('school_id', $school)->orWhereHas('user.shop', fn ($q) => $q->where('school_id', $school)));
+            $query->where(fn ($q) => $q->where('school_id', $school)->orWhereHas('user.shops', fn ($q) => $q->whereColumn('shops.business_category', 'products.listing_type')->where('school_id', $school)));
         }
         if (!empty($input['delivery_option'])) $query->whereJsonContains('food_meta->delivery_options', $input['delivery_option']);
         if (!empty($input['available_now'])) {
@@ -49,7 +49,7 @@ class PublicProductQuery
             });
             $query->whereIn('products.id', $ids);
         }
-        return $query->with(['user.shop.school', 'school', 'stocks', 'reviews', 'main_category']);
+        return $query->with(['user.shops.school', 'school', 'stocks', 'reviews', 'main_category']);
     }
 
     public static function similarIds(Builder $query, string $term): array
@@ -86,7 +86,7 @@ class PublicProductQuery
 
     public static function summary(Product $product): array
     {
-        $shop = $product->user?->shop;
+        $shop = $product->seller_shop;
         $school = $product->school ?? $shop?->school;
         return [
             'is_favourite' => auth()->check() && $product->wishlists()->where('user_id', auth()->id())->exists(),

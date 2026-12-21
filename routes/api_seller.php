@@ -186,6 +186,7 @@ Route::group(['prefix' => 'v2/seller', 'middleware' => ['app_language']], functi
 
     });
 
+    Route::post('platform/onboarding-complete', [PlatformVerificationController::class, 'onboardingComplete'])->middleware(['auth:sanctum', \App\Http\Middleware\ActiveSeller::class, 'throttle:6,1']);
     Route::get('platform/onboarding-status', [PlatformVerificationController::class, 'onboardingStatus'])->middleware(['auth:sanctum', \App\Http\Middleware\ActiveSeller::class]);
     Route::post('platform/verification/status', [PlatformVerificationController::class, 'status'])->middleware('throttle:30,1');
     Route::post('platform/verification/confirm', [PlatformVerificationController::class, 'confirm'])->middleware('throttle:10,1');

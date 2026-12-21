@@ -19,6 +19,10 @@ class CommissionController extends Controller
     public function pay_to_seller(Request $request)
     {
         $data['shop_id'] = $request->shop_id;
+        if ($request->payment_withdraw === 'withdraw_request' && \Illuminate\Support\Facades\Schema::hasColumn('seller_withdraw_requests', 'shop_id')) {
+            $withdrawal = SellerWithdrawRequest::findOrFail($request->withdraw_request_id);
+            abort_unless((int) $withdrawal->shop_id === (int) $request->shop_id, 422, 'Choose the shop that owns this withdrawal.');
+        }
         $data['amount'] = $request->amount;
         $data['payment_method'] = $request->payment_option;
         $data['payment_withdraw'] = $request->payment_withdraw;
@@ -49,6 +53,7 @@ class CommissionController extends Controller
 
             $payment = new Payment;
             $payment->seller_id = $shop->user->id;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('payments', 'shop_id')) $payment->shop_id = $shop->id;
             $payment->amount = $payment_data['amount'];
             $payment->payment_method = 'Seller paid to admin';
             $payment->txn_code = $payment_data['txn_code'];
@@ -68,6 +73,7 @@ class CommissionController extends Controller
 
         $payment = new Payment;
         $payment->seller_id = $shop->user->id;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('payments', 'shop_id')) $payment->shop_id = $shop->id;
         $payment->amount = $payment_data['amount'];
         $payment->payment_method = $payment_data['payment_method'];
         $payment->txn_code = $payment_data['txn_code'];

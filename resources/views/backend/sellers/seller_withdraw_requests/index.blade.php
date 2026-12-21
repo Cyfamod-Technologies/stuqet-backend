@@ -20,7 +20,10 @@
                 </thead>
                 <tbody>
                     @foreach($seller_withdraw_requests as $key => $seller_withdraw_request)
-                        @php $user = \App\Models\User::find($seller_withdraw_request->user_id); @endphp
+                        @php
+                            $user = \App\Models\User::find($seller_withdraw_request->user_id);
+                            if ($user && $seller_withdraw_request->shop_id) $user->setRelation('shop', $seller_withdraw_request->shop);
+                        @endphp
                         @if ($user && $user->shop)
                             <tr>
                                 <td>{{ ($key+1) + ($seller_withdraw_requests->currentPage() - 1)*$seller_withdraw_requests->perPage() }}</td>

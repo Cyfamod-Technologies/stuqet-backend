@@ -79,8 +79,10 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function shop()
     {
-        return $this->hasOne(Shop::class);
+        return $this->hasOne(Shop::class)->orderBy('shops.id');
     }
+    public function shops() { return $this->hasMany(Shop::class); }
+
     public function seller()
     {
         return $this->hasOne(Seller::class);

@@ -148,7 +148,7 @@ class CartController extends Controller
                 }
 
                 $grand_total += $sub_total;
-                $shop_data = Shop::where('user_id', $owner_id)->first();
+                $shop_data = Shop::where('user_id', $owner_id)->when(in_array($request->listing_type, ['product', 'food', 'service'], true), fn ($q) => $q->where('business_category', $request->listing_type))->first();
                 if ($shop_data) {
                     $shop['name'] = translate($shop_data->name);
                     $shop['owner_id'] = (int) $owner_id;

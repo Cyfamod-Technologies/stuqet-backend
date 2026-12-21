@@ -435,7 +435,11 @@ class AuthController extends Controller
     {
 
         if (!$token) {
-            $token = $user->createToken('API Token')->plainTextToken;
+            $abilities = ['*'];
+            if ($user->user_type === 'seller' && $user->shop && ($platform = array_search($user->shop->business_category, \App\Services\SellerPlatformVerification::CATEGORIES, true))) {
+                $abilities = ['seller:platform:'.$platform, 'seller:shop:'.$user->shop->id];
+            }
+            $token = $user->createToken('API Token', $abilities)->plainTextToken;
         }
 
         if($tempUserId != null){

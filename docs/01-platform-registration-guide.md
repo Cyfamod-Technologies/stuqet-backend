@@ -14,11 +14,8 @@ behavior and tests; distinguish available endpoints from implemented client scre
 | Shared Laravel backend | Authentication, account identity, school configuration, vendor registration and verification (`stuqet-backend `; directory has a trailing space) | Explicit request field; never infer from the hostname or UI label |
 
 Both products use the same seller registration and email-verification endpoints.
-Food registration is supported on the backend now. This does **not** mean native
-Stufood registration screens have been implemented. The mobile project's existing
-registration helper opens a website and has an outdated comment claiming the API
-does not exist. Treat this guide and the backend routes as the API source of truth.
-The current change does not implement or modify the mobile app.
+The mobile repository includes native food seller registration and, in this task,
+destination-shop onboarding. Local code/build checks do not certify a device release.
 
 Future agents must preserve these boundaries:
 
@@ -126,33 +123,55 @@ Rules for the cross-platform flow:
 7. Preserve separate platform sessions, shops, listings and category-specific data.
    Shared credentials do not authorize food listings as products or vice versa.
 
-**Implementation status (2026-12-12, v2):** new product and food registrations
-continue using the shared registration endpoints. Existing sellers can now select
-`platform=stuqet|stufood` on `POST /api/v2/auth/login` after proving their existing
-password. A different destination returns `platform_verification_required` and a
-fresh destination-bound account-email OTP. Confirmation persists proof in
-`seller_platform_verifications` (user, platform, exact email, verified timestamp),
-without changing `users.email_verified_at` or the source shop.
+**Implementation status (2026-12-21, TSK 00274):** login with
+`platform=stuqet|stufood` authenticates the existing credentials, requires fresh
+first-join account-email proof, then returns the existing one-hour restricted
+onboarding session. Confirmation alone never activates the destination dashboard.
+Subsequent login resumes incomplete onboarding while the exact verified email matches.
 
-The product owner chose **sign into the account, then require separate food-shop
-onboarding**. Confirmation therefore returns an expiring, restricted onboarding
-session with `onboarding_required=true`, not an activated seller-dashboard session.
-That token only permits account identity, logout and onboarding status. The server
-blocks all other API usage. Existing access tokens for the source platform remain
-valid. Subsequent password login to the verified destination can resume onboarding
-without another first-join OTP while the verified email remains unchanged.
+`GET /api/v2/seller/platform/onboarding-status` supplies account display values and
+an existing destination shop, if any. `POST /api/v2/seller/platform/onboarding-complete`
+requires that restricted token and either `shop_name`, `address`, optional `phone`
+(default account phone), or an owned destination `shop_id`. The destination platform
+comes from the token; a conflicting submitted platform is rejected. Under a user-row
+transaction lock it creates/selects one shop for that owner/category and records its
+activation on `seller_platform_verifications.shop_id`/`activated_at`. Completion is
+idempotent: retrying selects the same shop without overwriting settings. Existing
+shop choices, account credentials and school identity remain unchanged. New shops
+inherit the original student/school identity; students must already have canonical
+school-email ownership proof. Changing school identity remains outside this flow.
 
-Full destination-shop creation, multi-shop selection/data isolation and activation
-are still separate work. There is no food-shop completion endpoint in this pass.
-Do not route onboarding-only accounts to the food dashboard or create a second user.
-The current source shop/category is preserved. See the exact endpoint contract in
-[mobile-api-reference.md](mobile-api-reference.md#existing-seller-platform-join-v2).
+Completion returns a full session bound to the platform and shop (`seller:platform:*`,
+`seller:shop:<id>` abilities) and the same user ID. Registration approval opens
+management access; new shop business verification remains unapproved until admin
+review. New food shops enable cash on delivery; the global payment switch still
+controls availability. Existing shop cash choices remain unchanged.
 
-**Current shop limitation:** `User::shop()` is a `hasOne` relation and a shop has
-one `business_category`. Supporting the same person with both a product shop and
-a food shop needs explicit shop ownership/selection and per-platform onboarding.
-Do not create duplicate users, overwrite an existing shop's category, or assume
-multi-shop support already exists. The mobile UI remains outside the current work.
+`User::shops()` exposes owned shops; `User::shop()` remains the original lowest-ID
+shop outside a seller API context, and the selected platform shop inside it. A
+request-local context is resolved from server-issued token abilities before route
+bindings, never from a body/query platform or shop ID. It constrains seller shop,
+listing, order/detail, refund, commission, payment and withdrawal queries. Context
+is cleared after each request, including failures. Account identity, account address
+book, support conversations and notifications remain account-level resources.
+Public product attribution, food cart/checkout and shop approval resolve the matching
+listing category, rather than attributing food to the owner's original product shop.
+
+Deploy `2026_12_21_000002_activate_seller_platform_shops.php` before enabling this
+flow. It rejects duplicate owner/category shops for manual resolution, adds a unique
+owner/category index and activation fields, and links existing orders/payments/
+withdrawals to their original shop. Existing wildcard seller tokens are bound to
+that original shop without changing token values or expiry. New order and payout
+writes retain explicit shop IDs, preserving separate balances and histories.
+Rollback refuses to discard links while destination activations exist.
+
+The Stufood app retains the restricted token only in onboarding memory, displays
+shop setup after OTP (or resumed login), and stores a normal session only after
+completion before opening the dashboard. Closing the app resumes via password login.
+No passwords or onboarding tokens enter URLs or the normal auth store. The native
+existing-email registration error now directs sellers to Log in with their account.
+See [mobile-api-reference.md](mobile-api-reference.md#existing-seller-platform-join-v2)
+for payloads and release checks. Real SMTP, deployment and on-device QA remain pending.
 
 ## School configuration
 
@@ -369,8 +388,8 @@ food category boundaries, bank verification, normalized phone migration and food
 order/edit contracts. Shared seller recovery now uses the existing hashed,
 role/email-bound reset service with expiry and attempt/resend limits. It supports
 email only; phone recovery is rejected until a supported SMS service exists.
-No mobile source was modified. Cross-platform email proof and restricted onboarding
-sessions are available; full destination-shop activation remains unimplemented.
+The original v2 work did not modify mobile source. The December 21 follow-up above
+adds backend destination activation and the native Stufood shop-setup screen.
 
 ### Admin seller registration visibility
 

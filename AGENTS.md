@@ -11,6 +11,7 @@ screens. Use isolated databases and fake mail for automated tests.
 
 The same person must be able to reuse their account credentials across both products.
 First onboarding to the other platform requires fresh account-email verification
-bound to that platform. Existing-account email proof and restricted onboarding
-sessions are implemented; complete destination-shop onboarding, multi-shop selection
-and full platform activation are not. Preserve this distinction and the original shop.
+bound to that platform. Existing-account email proof, restricted onboarding,
+destination-shop creation/selection and shop-bound activation are implemented. Preserve the token boundary, per-platform
+shop/order/payout isolation and the original shop. See the guide for migration and
+native-device verification requirements.

@@ -12576,6 +12576,145 @@
                 }
             }
         },
+        "/api/v2/seller/platform/onboarding-complete": {
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Onboarding Complete",
+                "operationId": "post_api_v2_seller_platform_onboarding_complete_b9b09034",
+                "description": "Complete verified destination-platform onboarding using its restricted Bearer token. Create one destination shop or select an existing owned shop of that category; retries preserve shop settings. The original shop/account/school identity are unchanged. Returns a full shop-bound seller session; admin approval still controls public visibility.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "App-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "en"
+                        }
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    },
+                    "200": {
+                        "description": "Full destination seller session. Required shop_name/address when shop_id is omitted; phone defaults to the account phone.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "result": {
+                                            "type": "boolean"
+                                        },
+                                        "platform": {
+                                            "type": "string"
+                                        },
+                                        "onboarding_required": {
+                                            "type": "boolean"
+                                        },
+                                        "shop_id": {
+                                            "type": "integer"
+                                        },
+                                        "access_token": {
+                                            "type": "string"
+                                        },
+                                        "token_type": {
+                                            "type": "string"
+                                        },
+                                        "user": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "type": {
+                                                    "type": "string"
+                                                },
+                                                "business_category": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "result": true,
+                                    "platform": "stufood",
+                                    "onboarding_required": false,
+                                    "shop_id": 2,
+                                    "access_token": "<full-shop-bound-token>",
+                                    "token_type": "Bearer",
+                                    "user": {
+                                        "id": 1,
+                                        "type": "seller",
+                                        "business_category": "food"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Expired or missing onboarding session. Log in to resume."
+                    },
+                    "403": {
+                        "description": "Requires a destination onboarding token, exact-email proof, eligible seller and approved registration."
+                    },
+                    "422": {
+                        "description": "Invalid fields, wrong platform, foreign shop or unverified student identity."
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "stuqet",
+                                            "stufood"
+                                        ]
+                                    },
+                                    "shop_id": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "shop_name": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "address": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                    },
+                                    "phone": {
+                                        "type": "string",
+                                        "maxLength": 20
+                                    }
+                                }
+                            },
+                            "example": {
+                                "platform": "stufood",
+                                "shop_name": "Campus Kitchen",
+                                "address": "Campus gate",
+                                "phone": "2348031230142"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v2/seller/platform/onboarding-status": {
             "get": {
                 "tags": [
@@ -12626,6 +12765,24 @@
                                         },
                                         "existing_shop_category": {
                                             "type": "string"
+                                        },
+                                        "account": {
+                                            "type": "object",
+                                            "properties": {
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "email": {
+                                                    "type": "string"
+                                                },
+                                                "phone": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        "destination_shop": {
+                                            "type": "string",
+                                            "nullable": true
                                         }
                                     }
                                 },
@@ -12634,7 +12791,13 @@
                                     "platform": "stufood",
                                     "onboarding_required": true,
                                     "business_category": "food",
-                                    "existing_shop_category": "product"
+                                    "existing_shop_category": "product",
+                                    "account": {
+                                        "name": "Vendor",
+                                        "email": "seller@example.test",
+                                        "phone": "2348031230142"
+                                    },
+                                    "destination_shop": null
                                 }
                             }
                         }

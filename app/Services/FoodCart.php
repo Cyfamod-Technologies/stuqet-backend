@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 class FoodCart
 {
-    public function lines() { return Cart::with(['product.user.shop'])->where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->get(); }
+    public function lines() { return Cart::with(['product.user.shops'])->where('user_id', auth()->id())->whereHas('product', fn ($q) => $q->where('listing_type', 'food'))->get(); }
 
     public function selection(Product $product, array $input): array
     {
@@ -41,7 +41,7 @@ class FoodCart
     {
         $availability = app(FoodAvailability::class)->forProduct($product);
         abort_unless($product->published && $product->approved && ($availability['is_available'] ?? false), 422, 'food_unavailable');
-        $settings = json_decode($product->user?->shop?->business_info ?? '{}', true) ?: [];
+        $settings = json_decode($product->seller_shop?->business_info ?? '{}', true) ?: [];
         abort_if(($settings['food_settings']['accepting_orders'] ?? true) === false, 422, 'vendor_closed');
         $meta = $product->food_meta ?? [];
         if (($meta['stock_mode'] ?? 'limited') === 'limited' && $product->stocks->sum('qty') < $quantity) abort(422, 'insufficient_stock');
@@ -91,7 +91,7 @@ class FoodCart
     {
         $lines = $this->lines(); $groups = [];
         foreach ($lines->groupBy('owner_id') as $owner => $items) {
-            $shop = Shop::where('user_id', $owner)->first();
+            $shop = Shop::where('user_id', $owner)->where('business_category', 'food')->first();
             $subtotal = $items->sum(fn ($line) => $this->price($line->product, $this->selection($line->product, $line->food_selection ?? [])) * $line->quantity);
             $tax = $items->sum(fn ($line) => \App\Utility\CartUtility::tax_calculation($line->product, $this->price($line->product, $this->selection($line->product, $line->food_selection ?? []))) * $line->quantity);
             $groups[] = ['vendor' => ['id' => $shop?->id, 'name' => $shop?->name ?? '', 'logo' => $shop ? \App\Support\ShopMedia::url($shop->logo) : null, 'prepMinutes' => 0, 'arriveMinutes' => 0],

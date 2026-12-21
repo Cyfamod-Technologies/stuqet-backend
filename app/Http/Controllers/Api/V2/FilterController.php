@@ -39,13 +39,13 @@ class FilterController extends Controller
         }
         $products = $query->get();
         $brandCounts = $products->groupBy('brand_id')->map->count();
-        $shopCounts = $products->groupBy('user_id')->map->count();
+        $shopCounts = $products->groupBy(fn ($p) => $p->user_id.':'.$p->listing_type)->map->count();
         return response()->json([
             'brands' => \App\Models\Brand::whereIn('id', $brandCounts->keys())->where('name', 'not like', 'Demo %')->get()->map(fn ($brand) => [
                 'value' => $brand->slug, 'label' => $brand->name, 'count' => $brandCounts[$brand->id],
             ]),
-            'shops' => \App\Models\Shop::whereIn('user_id', $shopCounts->keys())->get()->map(fn ($shop) => [
-                'value' => $shop->slug, 'label' => $shop->name, 'count' => $shopCounts[$shop->user_id],
+            'shops' => \App\Models\Shop::whereIn('user_id', $products->pluck('user_id'))->where('verification_status', 1)->get()->filter(fn ($shop) => isset($shopCounts[$shop->user_id.':'.$shop->business_category]))->values()->map(fn ($shop) => [
+                'value' => $shop->slug, 'label' => $shop->name, 'count' => $shopCounts[$shop->user_id.':'.$shop->business_category],
             ]),
             'price_max' => (float) $products->max('unit_price'),
         ]);

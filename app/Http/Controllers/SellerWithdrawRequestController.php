@@ -45,7 +45,8 @@ class SellerWithdrawRequestController extends Controller
     public function store(Request $request)
     {
         $seller_withdraw_request = new SellerWithdrawRequest;
-        $seller_withdraw_request->user_id = Auth::user()->shop->id;
+        $seller_withdraw_request->user_id = Auth::id();
+        if (\Illuminate\Support\Facades\Schema::hasColumn('seller_withdraw_requests', 'shop_id')) $seller_withdraw_request->shop_id = Auth::user()->shop->id;
         $seller_withdraw_request->amount = $request->amount;
         $seller_withdraw_request->message = $request->message;
         $seller_withdraw_request->status = '0';
@@ -108,6 +109,8 @@ class SellerWithdrawRequestController extends Controller
     {
         $user = User::findOrFail($request->id);
         $seller_withdraw_request = SellerWithdrawRequest::where('id', $request->seller_withdraw_request_id)->first();
+        abort_unless($seller_withdraw_request && (int) $seller_withdraw_request->user_id === (int) $user->id, 404);
+        if ($seller_withdraw_request->shop_id) $user->setRelation('shop', $seller_withdraw_request->shop);
         return view('backend.sellers.seller_withdraw_requests.payment_modal', compact('user', 'seller_withdraw_request'));
     }
 

@@ -46,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
    */
   public function register()
   {
+      $this->app->singleton(\App\Support\SellerShopContext::class);
       Sanctum::ignoreMigrations();
       $this->app->singleton(\App\Console\Commands\Migrate::class, function ($app) {
           return new \App\Console\Commands\Migrate($app['migrator'], $app['events']);

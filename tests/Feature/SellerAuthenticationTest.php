@@ -322,6 +322,125 @@ class SellerAuthenticationTest extends TestCase
         $controller->confirmReset(Request::create('/', 'POST', $payload + ['email_or_phone' => 'seller@example.test']));
     }
 
+    private function platformActivationSchema(bool $history = false): void
+    {
+        Schema::table('shops', function (Blueprint $t) { $t->integer('verification_status')->default(1); $t->decimal('admin_to_pay')->default(0); $t->decimal('shipping_cost')->default(0); });
+        Schema::create('products', function (Blueprint $t) {
+            $t->id(); $t->integer('user_id'); $t->string('name'); $t->string('listing_type'); $t->decimal('unit_price')->default(2000); $t->integer('category_id')->nullable();
+            $t->integer('digital')->default(0); $t->integer('auction_product')->default(0); $t->integer('wholesale_product')->default(0); $t->integer('published')->default(1); $t->integer('approved')->default(1); $t->string('added_by')->default('seller'); $t->json('food_meta')->nullable(); $t->timestamps();
+        });
+        Schema::create('addons', function (Blueprint $t) { $t->id(); $t->string('unique_identifier')->nullable(); $t->integer('activated')->default(0); });
+        Schema::create('product_taxes', function (Blueprint $t) { $t->id(); $t->integer('product_id'); });
+        Schema::create('product_translations', function (Blueprint $t) { $t->id(); $t->integer('product_id'); $t->string('lang'); $t->string('name'); });
+        Schema::create('commission_histories', function (Blueprint $t) { $t->id(); $t->integer('seller_id'); $t->integer('order_id'); $t->decimal('seller_earning')->default(0); $t->decimal('admin_commission')->default(0); $t->timestamps(); });
+        Schema::create('product_stocks', function (Blueprint $t) { $t->id(); $t->integer('product_id'); $t->integer('qty')->default(5); });
+        Schema::create('orders', function (Blueprint $t) { $t->id(); $t->integer('seller_id'); $t->string('delivery_status')->default('pending'); $t->timestamps(); });
+        Schema::create('order_details', function (Blueprint $t) { $t->id(); $t->integer('order_id'); $t->integer('product_id'); $t->integer('seller_id'); $t->string('payment_status')->default('paid'); $t->decimal('price')->default(2000); });
+        Schema::create('payments', function (Blueprint $t) { $t->id(); $t->integer('seller_id'); $t->decimal('amount')->default(0); $t->timestamps(); });
+        Schema::create('seller_withdraw_requests', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->integer('status')->default(0); $t->decimal('amount')->default(0); $t->timestamps(); });
+        Schema::create('follow_sellers', function (Blueprint $t) { $t->integer('user_id'); $t->integer('shop_id'); });
+        if ($history) {
+            $owner = DB::table('users')->value('id');
+            DB::table('orders')->insert([['id' => 1, 'seller_id' => $owner], ['id' => 2, 'seller_id' => 999]]);
+            DB::table('payments')->insert(['seller_id' => $owner, 'amount' => 1000]);
+            DB::table('seller_withdraw_requests')->insert(['user_id' => $owner, 'amount' => 500]);
+        }
+        (require database_path('migrations/2026_12_21_000002_activate_seller_platform_shops.php'))->up();
+        \Illuminate\Support\Facades\Cache::put('business_settings', collect([
+            (object) ['type' => 'decimal_separator', 'value' => 1], (object) ['type' => 'no_of_decimals', 'value' => 2], (object) ['type' => 'symbol_format', 'value' => 1],
+        ]));
+        $this->withSession(['currency_symbol' => '₦']);
+    }
+
+    public function test_platform_migration_preserves_original_order_and_payout_ownership(): void
+    {
+        $user = $this->platformSeller();
+        $token = $user->createToken('Existing session')->plainTextToken;
+        $this->platformActivationSchema(true);
+        $shopId = DB::table('shops')->value('id');
+        $this->assertEquals($shopId, DB::table('orders')->where('id', 1)->value('shop_id'));
+        $this->assertNull(DB::table('orders')->where('id', 2)->value('shop_id'));
+        $this->assertEquals($shopId, DB::table('payments')->value('shop_id'));
+        $this->assertEquals($shopId, DB::table('seller_withdraw_requests')->value('shop_id'));
+        $saved = \Laravel\Sanctum\PersonalAccessToken::findToken($token);
+        $this->assertContains('seller:shop:'.$shopId, $saved->abilities);
+        $this->assertSame($user->id, $saved->tokenable_id);
+    }
+
+    public function test_platform_migration_rejects_duplicate_owner_category_shops_before_schema_changes(): void
+    {
+        $user = $this->platformSeller();
+        DB::table('shops')->insert(['user_id' => $user->id, 'business_category' => 'product', 'name' => 'Duplicate']);
+        try {
+            (require database_path('migrations/2026_12_21_000002_activate_seller_platform_shops.php'))->up();
+            $this->fail('Duplicate shops must require explicit data review.');
+        } catch (\RuntimeException $error) {
+            $this->assertStringContainsString('duplicate shops', $error->getMessage());
+            $this->assertFalse(Schema::hasColumn('seller_platform_verifications', 'activated_at'));
+            $this->assertSame(2, DB::table('shops')->count());
+        }
+    }
+
+    public static function platformDirections(): array { return [['product', 'stufood', 'food'], ['food', 'stuqet', 'product']]; }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('platformDirections')]
+    public function test_join_completes_with_isolated_destination_shop_and_preserves_source_session(string $source, string $platform, string $destination): void
+    {
+        $user = $this->platformSeller($source);
+        $old = $user->createToken('Original access')->plainTextToken;
+        $this->platformActivationSchema();
+        $sourceShop = DB::table('shops')->first();
+        DB::table('shops')->where('id', $sourceShop->id)->update(['admin_to_pay' => 12000]);
+        $this->withToken($old)->postJson('/api/v2/seller/platform/onboarding-complete', ['shop_name' => 'Bypass', 'address' => 'Campus'])->assertForbidden();
+        $challenge = $this->withToken('')->platformLogin($platform)->assertStatus(202)->json();
+        $restricted = $this->postJson('/api/v2/seller/platform/verification/confirm', ['verification_token' => $challenge['verification_token'], 'platform' => $platform, 'code' => $this->platformCode()])->assertOk()->json('access_token');
+        $this->withToken($restricted)->postJson('/api/v2/seller/platform/onboarding-complete', ['platform' => $platform === 'stufood' ? 'stuqet' : 'stufood', 'shop_name' => 'Wrong platform', 'address' => 'Campus'])->assertUnprocessable();
+        $full = $this->postJson('/api/v2/seller/platform/onboarding-complete', ['shop_name' => 'Destination shop', 'address' => 'Food campus gate', 'phone' => '+2348031230142'])->assertOk()->assertJsonPath('onboarding_required', false)->assertJsonPath('platform', $platform)->assertJsonPath('user.id', $user->id)->assertJsonPath('user.business_category', $destination)->json();
+        $shopId = $full['shop_id'];
+        $this->assertEquals(1, DB::table('users')->count()); $this->assertEquals(2, DB::table('shops')->count());
+        $this->assertSame($source, DB::table('shops')->where('id', $sourceShop->id)->value('business_category'));
+        $this->assertEquals(12000, DB::table('shops')->where('id', $sourceShop->id)->value('admin_to_pay'));
+        $this->assertEquals(0, DB::table('shops')->where('id', $shopId)->value('verification_status'));
+        $this->withToken('')->getJson('/api/v2/shops/details/'.$shopId)->assertNotFound();
+        $this->assertEquals($destination === 'food' ? 1 : 0, DB::table('shops')->where('id', $shopId)->value('cash_on_delivery_status'));
+        // Idempotent retry after a lost completion response selects the same shop, preserving settings.
+        $this->withToken($restricted)->postJson('/api/v2/seller/platform/onboarding-complete', ['shop_id' => $shopId])->assertOk()->assertJsonPath('shop_id', $shopId);
+        $this->assertEquals(2, DB::table('shops')->count());
+        $this->withToken('')->platformLogin($platform)->assertOk()->assertJsonPath('shop_id', $shopId)->assertJsonPath('onboarding_required', false);
+        $this->assertCount(1, Notification::sent(new AnonymousNotifiable, SellerRegistrationCode::class));
+        DB::table('products')->insert([['id' => 1, 'user_id' => $user->id, 'name' => 'Source listing', 'listing_type' => $source], ['id' => 2, 'user_id' => $user->id, 'name' => 'Destination listing', 'listing_type' => $destination]]);
+        DB::table('orders')->insert([['id' => 1, 'seller_id' => $user->id, 'shop_id' => $sourceShop->id], ['id' => 2, 'seller_id' => $user->id, 'shop_id' => $shopId]]);
+        DB::table('payments')->insert([['id' => 1, 'seller_id' => $user->id, 'shop_id' => $sourceShop->id, 'amount' => 9000], ['id' => 2, 'seller_id' => $user->id, 'shop_id' => $shopId, 'amount' => 100]]);
+        DB::table('seller_withdraw_requests')->insert([['id' => 1, 'user_id' => $user->id, 'shop_id' => $sourceShop->id, 'amount' => 9000], ['id' => 2, 'user_id' => $user->id, 'shop_id' => $shopId, 'amount' => 100]]);
+        $this->withToken($full['access_token'])->getJson('/api/v2/seller/shop/info')->assertOk()->assertJsonPath('data.id', $shopId)->assertJsonPath('data.business_category', $destination);
+        $this->getJson('/api/v2/seller/products/all')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', 2);
+        $this->getJson('/api/v2/seller/payment-history')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', 2);
+        $this->getJson('/api/v2/seller/withdraw-request')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', 2);
+        $this->postJson('/api/v2/seller/products/update/1', ['listing_type' => $source])->assertNotFound();
+        $this->postJson('/api/v2/seller/orders/update-delivery-status', ['order_id' => 1, 'status' => 'confirmed'])->assertNotFound();
+        $this->postJson('/api/v2/seller/shop-update', ['name' => 'Destination edited'])->assertOk();
+        $this->assertSame('Original shop', DB::table('shops')->where('id', $sourceShop->id)->value('name'));
+        $this->withToken($old)->getJson('/api/v2/seller/shop/info')->assertOk()->assertJsonPath('data.id', $sourceShop->id);
+        $this->getJson('/api/v2/seller/products/all?listing_type='.$destination)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v2/seller/products/all')->assertOk()->assertJsonPath('data.0.id', 1);
+        $this->postJson('/api/v2/seller/products/update/2', ['listing_type' => $destination])->assertNotFound();
+        $this->assertNull(app(\App\Support\SellerShopContext::class)->shopId);
+    }
+
+    public function test_onboarding_cannot_select_foreign_shop_and_verification_email_change_revokes_destination_access(): void
+    {
+        $user = $this->platformSeller(); $this->platformActivationSchema();
+        $challenge = $this->platformLogin()->json();
+        $restricted = $this->postJson('/api/v2/seller/platform/verification/confirm', ['verification_token' => $challenge['verification_token'], 'platform' => 'stufood', 'code' => $this->platformCode()])->json('access_token');
+        DB::table('shops')->insert(['id' => 9, 'user_id' => 999, 'business_category' => 'food', 'name' => 'Another seller']);
+        $this->withToken($restricted)->postJson('/api/v2/seller/platform/onboarding-complete', ['shop_id' => 9])->assertUnprocessable();
+        $this->assertEquals(2, DB::table('shops')->count());
+        $full = $this->postJson('/api/v2/seller/platform/onboarding-complete', ['shop_name' => 'My food shop', 'address' => 'Campus', 'phone' => '08031230142'])->assertOk()->json('access_token');
+        DB::table('users')->where('id', $user->id)->update(['email' => 'changed@example.test']);
+        $this->withToken($full)->getJson('/api/v2/seller/shop/info')->assertForbidden();
+        $this->withToken($restricted)->postJson('/api/v2/seller/platform/onboarding-complete', ['shop_name' => 'Retry', 'address' => 'Campus'])->assertForbidden();
+    }
+
     private function platformSeller(string $category = 'product'): User
     {
         \Illuminate\Support\Facades\Cache::flush();
@@ -400,7 +519,7 @@ class SellerAuthenticationTest extends TestCase
     public function test_reverse_join_also_verifies_and_same_platform_login_keeps_existing_access(): void
     {
         $user = $this->platformSeller('food');
-        $this->platformLogin('stufood')->assertOk()->assertJsonMissingPath('onboarding_required');
+        $this->platformLogin('stufood')->assertOk()->assertJsonPath('onboarding_required', false);
         $challenge = $this->platformLogin('stuqet')->assertStatus(202)->json();
         $this->postJson('/api/v2/seller/platform/verification/confirm', ['verification_token' => $challenge['verification_token'], 'platform' => 'stuqet', 'code' => $this->platformCode()])->assertOk()->assertJsonPath('onboarding_required', true)->assertJsonPath('platform', 'stuqet');
         $this->assertSame('food', DB::table('shops')->value('business_category'));

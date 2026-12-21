@@ -203,26 +203,52 @@ Both directions use the same contract (`stuqet` → product, `stufood` → food)
    become food after an account-email OTP.
 5. Save the token and open separate shop onboarding. The one-hour token has only
    the `seller:onboarding:<platform>` ability. It permits GET `auth/user`, GET
-   `auth/logout`, and GET `seller/platform/onboarding-status`. The last endpoint
+   `auth/logout`, GET `seller/platform/onboarding-status`, and POST `seller/platform/onboarding-complete`. The last endpoint
    returns the destination `business_category`, source `existing_shop_category`,
    `platform`, and `onboarding_required=true`. Every other API request with that
-   token returns 403; it cannot access shop settings, orders, payments, or create
+   token (except onboarding completion) returns 403; it cannot access shop settings, orders, payments, or create
    food listings. It is never a vendor-dashboard authorization token.
 6. After session expiry, password login with the same destination resumes the
    restricted onboarding session without another first-join OTP, provided the
    stored destination verification still matches the current account email.
 
-Run `php artisan migrate --path=database/migrations/2026_12_12_000003_create_seller_platform_verifications_table.php`
-through normal deployment before enabling the destination selector. It adds
-verification state only, not another account/shop or full platform activation.
-Existing school email identity and its uniqueness/verification timestamps remain
-unchanged. Original source-platform tokens and shop data are preserved.
+7. Finish with POST `/api/v2/seller/platform/onboarding-complete`, using the restricted
+   token as Bearer authorization. To create a shop send:
 
-**Completion boundary:** separate shop onboarding and its server-side activation
-contract still need implementation. No endpoint in this pass completes that step.
-Until then the mobile developer must keep the account in onboarding, not send it
-back through public new-user registration or navigate it to an empty food dashboard.
-Native onboarding UI, Google/Apple visibility and biometric screens were not changed.
+   ```json
+   {"platform":"stufood","shop_name":"Campus Kitchen","address":"Campus gate","phone":"2348031230142"}
+   ```
+
+   Alternatively send `{"shop_id":2}` to select your own existing destination shop.
+   The optional platform must match the token. Status now includes `account` (name,
+   email, phone) and nullable `destination_shop` (id, name, address, phone). Required
+   create fields are shop_name/address; phone defaults to account phone. School
+   identity is inherited, not reassigned. An existing unverified student identity
+   must be verified before creating a student destination shop.
+8. Completion returns the normal seller login shape, `platform`, `shop_id` and
+   `onboarding_required=false`. Store this full token, clear onboarding state and
+   open the vendor dashboard. The server enforces its shop/category on seller API
+   reads and writes. Completion retries select the same shop without overwriting it.
+   Later platform password logins return full access directly. Admin business
+   approval still controls customer visibility; email proof/activation does not
+   publish the destination shop automatically.
+
+Deploy both platform migrations through the existing Docker entrypoint's
+`migrate:local --force` before releasing the client flow. The December 12 migration
+adds verification state; `2026_12_21_000002_activate_seller_platform_shops.php` adds
+activation, unique owner/category shops and order/payout shop links. It preserves
+original sessions and backfills their explicit shop selection without rotating tokens.
+Account addresses, support and notifications remain shared account data; shop
+settings, listings, orders, commissions, balances and payout histories remain separate.
+
+Native implementation is in `stufood-mobile/src/features/auth`: verification/resumed
+login now leads to `/(auth)/shop-onboarding`, using an in-memory restricted token.
+Only completion enters the normal auth store and opens tabs. After app termination,
+log in again to resume. Existing-email registration directs the seller to Log in.
+Local tests/exports do not establish SMTP delivery or on-device behavior. Verify
+expired sessions, wrong codes/resends, retry after a lost response, separate shop
+settings/orders/payouts, unapproved visibility and the original Stuqet session on a
+deployed backend and physical/emulated device before release.
 
 ## Contract changelog — 2026-12-15
 

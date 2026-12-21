@@ -147,11 +147,10 @@ if (!function_exists('filter_products')) {
         if (!addon_is_activated('wholesale')) {
             $products = $products->where('wholesale_product', 0);
         }
-        $verified_sellers = verified_sellers_id();
         if (get_setting('vendor_system_activation') == 1) {
-            return $products->where(function ($p) use ($verified_sellers) {
-                $p->where('added_by', 'admin')->orWhere(function ($q) use ($verified_sellers) {
-                    $q->whereIn('user_id', $verified_sellers);
+            return $products->where(function ($p) {
+                $p->where('added_by', 'admin')->orWhereHas('user.shops', function ($q) {
+                    $q->whereColumn('shops.business_category', 'products.listing_type')->where('verification_status', 1);
                 });
             });
         } else {
@@ -1052,7 +1051,7 @@ function getShippingCost($carts, $index, $shipping_info = '', $carrier = '')
         if ($product->added_by == 'admin') {
             return get_setting('shipping_cost_admin') / count($admin_products);
         } else {
-            return Shop::where('user_id', $product->user_id)->first()->shipping_cost / count($seller_products[$product->user_id]);
+            return $product->seller_shop->shipping_cost / count($seller_products[$product->user_id]);
         }
     } elseif ($shipping_type == 'area_wise_shipping') {
          if (isset($shipping_info['area_id']) && $shipping_info['area_id'] !== null && $shipping_info['area_id']!=0) {
@@ -2868,7 +2867,7 @@ if (!function_exists('deleteProductReview')) {
     function deleteProductReview($product)
     {
         if($product->added_by == 'seller' ){
-            $seller = $product->user->shop;
+            $seller = $product->seller_shop;
             foreach($product->reviews as $review){
                 $seller = $seller->fresh();
                 $seller->rating = (($seller->rating * $seller->num_of_reviews) - $product->rating) / max(1, $seller->num_of_reviews - 1);

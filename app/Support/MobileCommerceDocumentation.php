@@ -35,7 +35,22 @@ class MobileCommerceDocumentation
         if ($uri === '/api/v2/seller/platform/onboarding-status') {
             $op['responses']['200'] = ['description' => 'Restricted destination onboarding state. Existing source shop is unchanged.', 'content' => ['application/json' => self::json([
                 'result' => true, 'platform' => 'stufood', 'onboarding_required' => true, 'business_category' => 'food', 'existing_shop_category' => 'product',
+                'account' => ['name' => 'Vendor', 'email' => 'seller@example.test', 'phone' => '2348031230142'], 'destination_shop' => null,
             ])]];
+            return;
+        }
+        if ($uri === '/api/v2/seller/platform/onboarding-complete') {
+            $op['description'] = 'Complete verified destination-platform onboarding using its restricted Bearer token. Create one destination shop or select an existing owned shop of that category; retries preserve shop settings. The original shop/account/school identity are unchanged. Returns a full shop-bound seller session; admin approval still controls public visibility.';
+            $op['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => ['type' => 'object', 'properties' => [
+                'platform' => ['type' => 'string', 'enum' => ['stuqet', 'stufood']], 'shop_id' => ['type' => 'integer', 'minimum' => 1],
+                'shop_name' => ['type' => 'string', 'maxLength' => 255], 'address' => ['type' => 'string', 'maxLength' => 500], 'phone' => ['type' => 'string', 'maxLength' => 20],
+            ]], 'example' => ['platform' => 'stufood', 'shop_name' => 'Campus Kitchen', 'address' => 'Campus gate', 'phone' => '2348031230142']]]];
+            $op['responses']['200'] = ['description' => 'Full destination seller session. Required shop_name/address when shop_id is omitted; phone defaults to the account phone.', 'content' => ['application/json' => self::json([
+                'result' => true, 'platform' => 'stufood', 'onboarding_required' => false, 'shop_id' => 2, 'access_token' => '<full-shop-bound-token>', 'token_type' => 'Bearer', 'user' => ['id' => 1, 'type' => 'seller', 'business_category' => 'food'],
+            ])]];
+            $op['responses']['401'] = ['description' => 'Expired or missing onboarding session. Log in to resume.'];
+            $op['responses']['403'] = ['description' => 'Requires a destination onboarding token, exact-email proof, eligible seller and approved registration.'];
+            $op['responses']['422'] = ['description' => 'Invalid fields, wrong platform, foreign shop or unverified student identity.'];
             return;
         }
         $cartPaths = ['/api/v2/carts', '/api/v2/carts/add', '/api/v2/carts/change-quantity', '/api/v2/carts/{cart}', '/api/v2/cart-summary'];

@@ -20,7 +20,7 @@ class FoodCheckout
         $cart = app(FoodCart::class); $lines = $cart->lines();
         abort_if($lines->isEmpty(), 422, 'Cart is empty.');
         abort_unless($lines->pluck('owner_id')->unique()->count() === 1, 409, 'different_vendor');
-        $shop = Shop::where('user_id', $lines->first()->owner_id)->firstOrFail();
+        $shop = Shop::where('user_id', $lines->first()->owner_id)->where('business_category', 'food')->firstOrFail();
         $address = $request->address_id ? Address::with(['country', 'state', 'city', 'area'])->where('user_id', auth()->id())->findOrFail($request->address_id) : null;
         if ($request->delivery_option === 'delivery') abort_unless($address && $address->country && $address->state && $address->city, 422, 'Choose a delivery address.');
         $subtotal = 0; $tax = 0; $modes = ['delivery', 'pickup', 'dine_in'];
@@ -61,6 +61,7 @@ class FoodCheckout
             if (!empty($shipping['area'])) $shipping['address'] .= ', '.$shipping['area'];
             $combined = new CombinedOrder; $combined->user_id = auth()->id(); $combined->shipping_address = json_encode($shipping); $combined->grand_total = $preview['total']; $combined->save();
             $order = new Order; $order->user_id = auth()->id(); $order->seller_id = $lines->first()->owner_id; $order->combined_order_id = $combined->id;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'shop_id')) $order->shop_id = $lines->first()->product->seller_shop?->id;
             $order->shipping_address = json_encode($shipping); $order->billing_address = $order->shipping_address; $order->delivery_option = $request->delivery_option;
             $order->shipping_type = $request->delivery_option === 'delivery' ? 'home_delivery' : $request->delivery_option;
             $order->payment_type = $request->payment_type; $order->payment_status = 'unpaid'; $order->delivery_status = 'pending';

@@ -111,6 +111,16 @@ class CustomerAccountTest extends TestCase
         $this->getJson('/api/v2/products/search?listing_type=product&collection=flash-deals')->assertOk()->assertJsonCount(0, 'data');
     }
 
+    public function test_food_cart_and_checkout_select_food_shop_when_owner_also_has_original_product_shop(): void
+    {
+        $food = $this->food();
+        $owner = DB::table('products')->where('id', $food)->value('user_id');
+        DB::table('shops')->where('user_id', $owner)->update(['business_category' => 'product', 'name' => 'Original product shop', 'shipping_cost' => 9000]);
+        DB::table('shops')->insert(['user_id' => $owner, 'business_category' => 'food', 'name' => 'New food shop', 'slug' => 'new-food', 'phone' => '2348031230142', 'shipping_cost' => 500]);
+        $this->postJson('/api/v2/carts/add', ['id' => $food, 'quantity' => 1, 'size' => 'Large'])->assertOk()->assertJsonPath('food_cart.groups.0.vendor.name', 'New food shop')->assertJsonPath('food_cart.groups.0.deliveryFee', 500);
+        $this->getJson('/api/v2/checkout/preview?delivery_option=pickup')->assertOk()->assertJsonPath('vendor.name', 'New food shop');
+    }
+
     public function test_stuqet_can_recover_old_food_cart_lines_without_breaking_stufood(): void
     {
         $food = $this->food();

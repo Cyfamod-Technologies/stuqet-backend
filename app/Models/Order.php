@@ -11,6 +11,16 @@ class Order extends Model
     protected $casts = ['status_history' => 'array'];
     protected static function booted(): void
     {
+        static::creating(function ($record) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn($record->getTable(), 'shop_id') || $record->shop_id) return;
+            $record->shop_id = app(\App\Support\SellerShopContext::class)->shopId
+                ?? \App\Models\Shop::where('user_id', $record->seller_id)->orderBy('id')->value('id');
+        });
+        static::addGlobalScope('seller_platform', function ($q) {
+            $context = app(\App\Support\SellerShopContext::class);
+            if ($context->shopId) { $q->where('orders.shop_id', $context->shopId); }
+        });
+
         static::updating(function ($order) {
             if ($order->isDirty('delivery_status') && \Illuminate\Support\Facades\Schema::hasColumn('orders', 'status_history')) {
                 $history = $order->status_history ?? [];
@@ -37,7 +47,14 @@ class Order extends Model
 
     public function shop()
     {
-        return $this->hasOne(Shop::class, 'user_id', 'seller_id');
+        return $this->belongsTo(Shop::class, 'shop_id');
+    }
+
+    public function getShopAttribute()
+    {
+        // A deleted explicitly linked shop must never redirect settlement to the other platform.
+        if ($this->shop_id) return $this->getRelationValue('shop');
+        return Shop::where('user_id', $this->seller_id)->orderBy('id')->first();
     }
 
     public function seller()

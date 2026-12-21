@@ -10,6 +10,14 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 
 class Product extends Model
 {
+    protected static function booted(): void
+    {
+        static::addGlobalScope('seller_platform', function ($q) {
+            $context = app(\App\Support\SellerShopContext::class);
+            if ($context->shopId) { $q->where('products.listing_type', $context->category); }
+        });
+    }
+
     use PreventDemoModeChanges;
     
     protected $guarded = ['choice_attributes'];
@@ -86,6 +94,13 @@ class Product extends Model
     public function wishlists()
     {
         return $this->hasMany(Wishlist::class);
+    }
+
+    /** Resolve the listing's shop independently of the viewer's session or the owner's primary shop. */
+    public function getSellerShopAttribute()
+    {
+        $shops = $this->user?->shops;
+        return $shops?->first(fn ($shop) => ($shop->business_category ?: 'product') === ($this->listing_type ?: 'product'));
     }
 
     public function stocks()
