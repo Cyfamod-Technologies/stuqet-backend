@@ -8070,9 +8070,9 @@
                 "tags": [
                     "Customer and shared"
                 ],
-                "summary": "Messages",
+                "summary": "Order chat thread",
                 "operationId": "get_api_v2_orders_id_messages_427392f9",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "description": "Customer side of the order chat (the order customer or its assigned rider). One conversation per order, shared by both sides; the vendor also sees it in GET /api/v2/seller/conversations and admins can read it under Support > Order Conversations. Opening the thread marks it read for the caller; a new message marks it unread for the other side. HTML is stripped.",
                 "security": [
                     {
                         "SystemKey": [],
@@ -8081,27 +8081,117 @@
                 ],
                 "parameters": [
                     {
-                        "name": "App-Language",
-                        "in": "header",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "default": "en"
-                        }
-                    },
-                    {
                         "name": "id",
                         "in": "path",
                         "required": true,
-                        "description": "Resource identifier; use the identifier expected by this endpoint.",
                         "schema": {
-                            "type": "string"
-                        }
+                            "type": "integer"
+                        },
+                        "description": "Order ID."
                     }
                 ],
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    },
+                    "404": {
+                        "description": "Order not found or not yours."
+                    },
+                    "200": {
+                        "description": "The thread, oldest message first. messages is empty until someone writes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "orderId": {
+                                            "type": "integer"
+                                        },
+                                        "orderCode": {
+                                            "type": "string"
+                                        },
+                                        "vendor": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "logo": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            }
+                                        },
+                                        "customer": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        "messages": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "mine": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "sender": {
+                                                        "type": "string"
+                                                    },
+                                                    "text": {
+                                                        "type": "string"
+                                                    },
+                                                    "createdAt": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "orderId": 3,
+                                    "orderCode": "20261215-08231550",
+                                    "vendor": {
+                                        "id": 6,
+                                        "name": "Hen Kitchen",
+                                        "logo": null
+                                    },
+                                    "customer": {
+                                        "id": 15,
+                                        "name": "Ada"
+                                    },
+                                    "messages": [
+                                        {
+                                            "id": 1,
+                                            "mine": true,
+                                            "sender": "customer",
+                                            "text": "Is it ready?",
+                                            "createdAt": "2026-12-23T10:00:00.000000Z"
+                                        },
+                                        {
+                                            "id": 2,
+                                            "mine": false,
+                                            "sender": "vendor",
+                                            "text": "Ready in 5 min",
+                                            "createdAt": "2026-12-23T10:01:00.000000Z"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -8109,9 +8199,9 @@
                 "tags": [
                     "Customer and shared"
                 ],
-                "summary": "Send",
+                "summary": "Send an order chat message",
                 "operationId": "post_api_v2_orders_id_messages_233cc531",
-                "description": "Request fields below are discovered from direct controller request access; conditional requirements, helper methods, nested structures, and response contracts are not fully inferred. See the controller for additional constraints. HTTP 200 may also contain result=false and an application error message.",
+                "description": "Customer side of the order chat (the order customer or its assigned rider). One conversation per order, shared by both sides; the vendor also sees it in GET /api/v2/seller/conversations and admins can read it under Support > Order Conversations. Opening the thread marks it read for the caller; a new message marks it unread for the other side. HTML is stripped.",
                 "security": [
                     {
                         "SystemKey": [],
@@ -8120,42 +8210,66 @@
                 ],
                 "parameters": [
                     {
-                        "name": "App-Language",
-                        "in": "header",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "default": "en"
-                        }
-                    },
-                    {
                         "name": "id",
                         "in": "path",
                         "required": true,
-                        "description": "Resource identifier; use the identifier expected by this endpoint.",
                         "schema": {
-                            "type": "string"
-                        }
+                            "type": "integer"
+                        },
+                        "description": "Order ID."
                     }
                 ],
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    },
+                    "404": {
+                        "description": "Order not found or not yours."
+                    },
+                    "201": {
+                        "description": "Message stored.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "result": {
+                                            "type": "boolean"
+                                        },
+                                        "id": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "result": true,
+                                    "id": 2
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "text is required (max 5000 characters)."
                     }
                 },
                 "requestBody": {
-                    "required": false,
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
                                     "text": {
-                                        "description": " Validation declaration (may be conditional): text = required|string|max:5000.",
-                                        "type": "string"
+                                        "type": "string",
+                                        "maxLength": 5000
                                     }
                                 },
-                                "additionalProperties": true
+                                "required": [
+                                    "text"
+                                ]
+                            },
+                            "example": {
+                                "text": "Is it ready?"
                             }
                         }
                     }
@@ -12498,6 +12612,217 @@
                 "responses": {
                     "default": {
                         "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    }
+                }
+            }
+        },
+        "/api/v2/seller/orders/{id}/messages": {
+            "get": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Order chat thread",
+                "operationId": "get_api_v2_seller_orders_id_messages_1f532dbc",
+                "description": "Vendor side of the order chat. Only orders of the seller (and, for shop-bound tokens, of that shop) are reachable. One conversation per order, shared by both sides; the vendor also sees it in GET /api/v2/seller/conversations and admins can read it under Support > Order Conversations. Opening the thread marks it read for the caller; a new message marks it unread for the other side. HTML is stripped.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Order ID."
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    },
+                    "404": {
+                        "description": "Order not found or not yours."
+                    },
+                    "200": {
+                        "description": "The thread, oldest message first. messages is empty until someone writes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "orderId": {
+                                            "type": "integer"
+                                        },
+                                        "orderCode": {
+                                            "type": "string"
+                                        },
+                                        "vendor": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "logo": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            }
+                                        },
+                                        "customer": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        "messages": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "mine": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "sender": {
+                                                        "type": "string"
+                                                    },
+                                                    "text": {
+                                                        "type": "string"
+                                                    },
+                                                    "createdAt": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "orderId": 3,
+                                    "orderCode": "20261215-08231550",
+                                    "vendor": {
+                                        "id": 6,
+                                        "name": "Hen Kitchen",
+                                        "logo": null
+                                    },
+                                    "customer": {
+                                        "id": 15,
+                                        "name": "Ada"
+                                    },
+                                    "messages": [
+                                        {
+                                            "id": 1,
+                                            "mine": false,
+                                            "sender": "customer",
+                                            "text": "Is it ready?",
+                                            "createdAt": "2026-12-23T10:00:00.000000Z"
+                                        },
+                                        {
+                                            "id": 2,
+                                            "mine": true,
+                                            "sender": "vendor",
+                                            "text": "Ready in 5 min",
+                                            "createdAt": "2026-12-23T10:01:00.000000Z"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Seller"
+                ],
+                "summary": "Send an order chat message",
+                "operationId": "post_api_v2_seller_orders_id_messages_28ff7e94",
+                "description": "Vendor side of the order chat. Only orders of the seller (and, for shop-bound tokens, of that shop) are reachable. One conversation per order, shared by both sides; the vendor also sees it in GET /api/v2/seller/conversations and admins can read it under Support > Order Conversations. Opening the thread marks it read for the caller; a new message marks it unread for the other side. HTML is stripped.",
+                "security": [
+                    {
+                        "SystemKey": [],
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Order ID."
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Endpoint response. Depending on the operation this may be JSON, a file download, or a payment redirect. Inspect the live response; endpoint-specific response schemas are not yet specified."
+                    },
+                    "404": {
+                        "description": "Order not found or not yours."
+                    },
+                    "201": {
+                        "description": "Message stored.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "result": {
+                                            "type": "boolean"
+                                        },
+                                        "id": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "result": true,
+                                    "id": 2
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "text is required (max 5000 characters)."
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "text": {
+                                        "type": "string",
+                                        "maxLength": 5000
+                                    }
+                                },
+                                "required": [
+                                    "text"
+                                ]
+                            },
+                            "example": {
+                                "text": "Is it ready?"
+                            }
+                        }
                     }
                 }
             }

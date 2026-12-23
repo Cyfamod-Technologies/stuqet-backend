@@ -53,6 +53,29 @@ class MobileCommerceDocumentation
             $op['responses']['422'] = ['description' => 'Invalid fields, wrong platform, foreign shop or unverified student identity.'];
             return;
         }
+        if (in_array($uri, ['/api/v2/orders/{id}/messages', '/api/v2/seller/orders/{id}/messages'], true)) {
+            $vendorSide = str_starts_with($uri, '/api/v2/seller/');
+            $op['summary'] = $verb === 'GET' ? 'Order chat thread' : 'Send an order chat message';
+            $op['description'] = ($vendorSide
+                ? 'Vendor side of the order chat. Only orders of the seller (and, for shop-bound tokens, of that shop) are reachable.'
+                : 'Customer side of the order chat (the order customer or its assigned rider).')
+                .' One conversation per order, shared by both sides; the vendor also sees it in GET /api/v2/seller/conversations and admins can read it under Support > Order Conversations. Opening the thread marks it read for the caller; a new message marks it unread for the other side. HTML is stripped.';
+            $op['parameters'] = [['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'integer'], 'description' => 'Order ID.']];
+            $op['responses']['404'] = ['description' => 'Order not found or not yours.'];
+            if ($verb === 'GET') {
+                $op['responses']['200'] = ['description' => 'The thread, oldest message first. messages is empty until someone writes.', 'content' => ['application/json' => self::json([
+                    'orderId' => 3, 'orderCode' => '20261215-08231550', 'vendor' => ['id' => 6, 'name' => 'Hen Kitchen', 'logo' => null], 'customer' => ['id' => 15, 'name' => 'Ada'],
+                    'messages' => [['id' => 1, 'mine' => !$vendorSide, 'sender' => 'customer', 'text' => 'Is it ready?', 'createdAt' => '2026-12-23T10:00:00.000000Z'], ['id' => 2, 'mine' => $vendorSide, 'sender' => 'vendor', 'text' => 'Ready in 5 min', 'createdAt' => '2026-12-23T10:01:00.000000Z']],
+                ])]];
+            } else {
+                $op['requestBody'] = ['required' => true, 'content' => ['application/json' => self::json(['text' => 'Is it ready?'])]];
+                $op['requestBody']['content']['application/json']['schema']['required'] = ['text'];
+                $op['requestBody']['content']['application/json']['schema']['properties']['text']['maxLength'] = 5000;
+                $op['responses']['201'] = ['description' => 'Message stored.', 'content' => ['application/json' => self::json(['result' => true, 'id' => 2])]];
+                $op['responses']['422'] = ['description' => 'text is required (max 5000 characters).'];
+            }
+            return;
+        }
         $cartPaths = ['/api/v2/carts', '/api/v2/carts/add', '/api/v2/carts/change-quantity', '/api/v2/carts/{cart}', '/api/v2/cart-summary'];
         $catalogPaths = ['/api/v2/categories', '/api/v2/seller/products/categories', '/api/v2/shops', '/api/v2/get-search-suggestions', '/api/v2/get-app-version'];
         if (!in_array($uri, array_merge($cartPaths, $catalogPaths, ['/api/v2/checkout/preview', '/api/v2/order/store']), true)) return;

@@ -110,6 +110,21 @@ missing commission records contribute zero earnings, not estimated revenue.
   adds `is_seen` and `last_message_at`. Opening messages marks receiver viewed;
   seller reply resets the customer's viewed flag. Foreign/unknown threads return
   404. Missing conversation settings are treated as disabled.
+- Order chat (customer <-> vendor, one conversation per order, linked by
+  `conversations.order_id`): customer `GET/POST /api/v2/orders/{id}/messages`,
+  vendor `GET/POST /api/v2/seller/orders/{id}/messages` (seller's own orders,
+  shop-scoped for shop-bound tokens). `GET` returns `orderId`, `orderCode`,
+  `vendor`, `customer` and `messages[]` (`id`, `mine`, `sender`
+  `customer|vendor|rider|admin`, `text`, `createdAt`), oldest first, and marks the
+  thread read for the caller. `POST {text}` (max 5000, HTML stripped) returns
+  `201 {result, id}` and marks it unread for the other side. The chat also appears
+  in the vendor's `GET seller/conversations`. Migration
+  `2026_12_23_000001_add_order_chat_links` adds `orders.assign_delivery_boy` (was
+  queried but never created, so every order chat call returned HTTP 500) and
+  `conversations.order_id`, and links older chats titled `Order <code>`. Admins
+  read the chats (read-only) under Support > Order Conversations
+  (`/admin/order-conversations`, permission `view_all_product_conversations`);
+  Product Conversations no longer lists order chats.
 - Coupon edit/update/delete reject foreign or missing coupons with 404.
 - Missing verification form returns `[]`; submitting without configured fields or
   missing required values returns 422. Text, configured choices, and image/PDF
