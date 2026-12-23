@@ -20,4 +20,9 @@ class Conversation extends Model
     public function receiver(){
         return $this->belongsTo(User::class, 'receiver_id');
     }
+
+    /** The order of an order chat (null for product conversations). */
+    public function order(){
+        return $this->belongsTo(Order::class)->withoutGlobalScopes();
+    }
 }

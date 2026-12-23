@@ -44,7 +44,8 @@ class ConversationController extends Controller
     public function admin_index()
     {
         if (BusinessSetting::where('type', 'conversation_system')->first()->value == 1) {
-            $conversations = Conversation::orderBy('updated_at', 'desc')->get();
+            // Order chats have their own monitor (Support > Order Conversations).
+            $conversations = Conversation::whereNull('order_id')->orderBy('updated_at', 'desc')->get();
             return view('backend.support.conversations.index', compact('conversations'));
         } else {
             flash(translate('Conversation is disabled at this moment'))->warning();

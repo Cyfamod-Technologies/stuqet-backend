@@ -638,6 +638,12 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin', 'prevent-ba
         Route::get('conversations/{id}/show', 'admin_show')->name('conversations.admin_show');
     });
 
+    // order chats between customers and vendors (read-only monitor)
+    Route::controller(\App\Http\Controllers\OrderConversationController::class)->group(function () {
+        Route::get('order-conversations', 'index')->name('order_conversations.index');
+        Route::get('order-conversations/{id}', 'show')->name('order_conversations.show');
+    });
+
     // product Queries show on Admin panel
     Route::controller(ProductQueryController::class)->group(function () {
         Route::get('/product-queries', 'index')->name('product_query.index');

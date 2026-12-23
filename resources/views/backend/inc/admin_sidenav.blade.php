@@ -1550,6 +1550,15 @@
                             </li>
                         @endcan
 
+                        @can('view_all_product_conversations')
+                            <li class="aiz-side-nav-item">
+                                <a href="{{ route('order_conversations.index') }}"
+                                    class="aiz-side-nav-link {{ areActiveRoutes(['order_conversations.index', 'order_conversations.show'])}}">
+                                    <span class="aiz-side-nav-text">{{translate('Order Conversations')}}</span>
+                                </a>
+                            </li>
+                        @endcan
+
                         @if (get_setting('product_query_activation') == 1)
                             @can('view_all_product_queries')
                                 <li class="aiz-side-nav-item">

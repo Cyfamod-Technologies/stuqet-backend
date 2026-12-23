@@ -15,6 +15,10 @@ Route::group(['prefix' => 'v2/seller', 'middleware' => ['app_language']], functi
 
         Route::post('products/food/{id}/availability', [FoodProductController::class, 'updateAvailability']);
 
+        // Order chat with the customer (one conversation per order).
+        Route::get('orders/{id}/messages', [\App\Http\Controllers\Api\V2\Seller\OrderChatController::class, 'index']);
+        Route::post('orders/{id}/messages', [\App\Http\Controllers\Api\V2\Seller\OrderChatController::class, 'store'])->middleware('throttle:60,1');
+
         //Order Section
         Route::controller(OrderController::class)->group(function () {
             Route::get('orders', 'getOrderList');
