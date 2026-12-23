@@ -21,6 +21,9 @@ class MessageCollection extends ResourceCollection
                     'day_of_month' => Carbon::createFromFormat('Y-m-d H:i:s',$data->created_at)->format('d-M'),
                     'date' => Carbon::createFromFormat('Y-m-d H:i:s',$data->created_at)->format('F d, Y'),
                     'time' => Carbon::createFromFormat('Y-m-d H:i:s',$data->created_at)->format('h:i a'),
+                    // The fields above are server wall-clock text with no timezone; apps
+                    // should use this ISO 8601 instant instead (bug sheet TSK 00287).
+                    'created_at' => Carbon::parse($data->created_at, config('app.timezone'))->toISOString(),
                 ];
             })
         ];

@@ -25,7 +25,11 @@ class ConversationResource extends JsonResource
             'name'  => $name,
             'title' => $this->title,
             'is_seen' => (bool) $this->receiver_viewed,
-            'last_message_at' => $this->messages_max_created_at ?? $this->updated_at?->toISOString(),
+            // withMax returns the raw database value (app timezone, no offset); send ISO 8601 with Z so
+            // apps don't read it as local time (bug sheet TSK 00287).
+            'last_message_at' => $this->messages_max_created_at
+                ? \Carbon\Carbon::parse($this->messages_max_created_at, config('app.timezone'))->toISOString()
+                : $this->updated_at?->toISOString(),
         ];
     }
 }

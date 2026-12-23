@@ -105,6 +105,22 @@ class OrderChatTest extends TestCase
         $this->getJson('/api/v2/seller/conversations')->assertOk()->assertJsonPath('meta.total', 1);
     }
 
+    public function test_vendor_inbox_and_thread_send_utc_iso_times(): void
+    {
+        // Database times are stored in the app timezone without an offset (TSK 00287).
+        config(['app.timezone' => 'Africa/Lagos']); date_default_timezone_set('Africa/Lagos');
+        try {
+            DB::table('business_settings')->insert(['type' => 'conversation_system', 'value' => '1']);
+            $chat = DB::table('conversations')->insertGetId(['sender_id' => $this->customer->id, 'receiver_id' => $this->seller->id, 'title' => 'Order 20261223-0001', 'order_id' => $this->orderId]);
+            DB::table('messages')->insert(['conversation_id' => $chat, 'user_id' => $this->customer->id, 'message' => 'Hi', 'created_at' => '2026-12-23 01:54:12', 'updated_at' => '2026-12-23 01:54:12']);
+            Sanctum::actingAs($this->seller);
+            $this->getJson('/api/v2/seller/conversations')->assertOk()->assertJsonPath('data.0.last_message_at', '2026-12-23T00:54:12.000000Z');
+            $this->getJson('/api/v2/seller/conversations/show/'.$chat)->assertOk()->assertJsonPath('data.0.created_at', '2026-12-23T00:54:12.000000Z');
+        } finally {
+            date_default_timezone_set('UTC');
+        }
+    }
+
     public function test_migration_adds_the_columns_and_links_existing_order_chats(): void
     {
         Schema::drop('orders'); Schema::drop('conversations');
