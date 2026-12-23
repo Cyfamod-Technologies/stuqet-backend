@@ -149,7 +149,7 @@ class SellerPlatformVerification
                 $shop->school_id = $shop->student_status === 'student' ? $source->school_id : null;
                 $shop->registration_approval = 1;
                 $shop->verification_status = 0;
-                $shop->cash_on_delivery_status = $category === 'food' ? 1 : 0;
+                $shop->cash_on_delivery_status = 0; // cash is opt-in per shop (TSK 00280)
                 $shop->slug = Str::slug($shop->name).'-'.Str::random(12);
                 $shop->business_info = json_encode(['platform_join' => $status['platform'], 'school_email' => $shop->student_status === 'student' ? $user->school_email : null]);
                 $shop->save();

@@ -236,7 +236,8 @@ class ShopController extends Controller
                 $shop->name = $request->shop_name;
                 $shop->address = $request->address;
                 $shop->business_category = $request->business_category;
-                $shop->cash_on_delivery_status = $request->business_category === 'food' ? 1 : 0;
+                // Cash is opt-in per shop (bug sheet TSK 00280): the vendor turns it on in payout settings.
+                $shop->cash_on_delivery_status = 0;
                 $shop->student_status = $isStudent ? 'student' : 'non_student';
                 $shop->school_id = $isStudent ? $request->school_id : null;
                 if (Schema::hasColumn('shops', 'registration_approval')) $shop->registration_approval = 0;

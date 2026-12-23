@@ -80,7 +80,7 @@ class SellerAuthenticationTest extends TestCase
         ]);
         (new ShopController)->store($request);
         $shop = DB::table('shops')->sole();
-        $this->assertSame(1, $shop->cash_on_delivery_status);
+        $this->assertSame(0, $shop->cash_on_delivery_status, 'Cash is opt-in for new kitchens.');
         $this->assertSame('2348031230142', $shop->phone);
         $this->assertSame(0, $shop->registration_approval);
     }
@@ -402,7 +402,7 @@ class SellerAuthenticationTest extends TestCase
         $this->assertEquals(12000, DB::table('shops')->where('id', $sourceShop->id)->value('admin_to_pay'));
         $this->assertEquals(0, DB::table('shops')->where('id', $shopId)->value('verification_status'));
         $this->withToken('')->getJson('/api/v2/shops/details/'.$shopId)->assertNotFound();
-        $this->assertEquals($destination === 'food' ? 1 : 0, DB::table('shops')->where('id', $shopId)->value('cash_on_delivery_status'));
+        $this->assertEquals(0, DB::table('shops')->where('id', $shopId)->value('cash_on_delivery_status'), 'Cash is opt-in for new shops.');
         // Idempotent retry after a lost completion response selects the same shop, preserving settings.
         $this->withToken($restricted)->postJson('/api/v2/seller/platform/onboarding-complete', ['shop_id' => $shopId])->assertOk()->assertJsonPath('shop_id', $shopId);
         $this->assertEquals(2, DB::table('shops')->count());

@@ -144,8 +144,9 @@ school-email ownership proof. Changing school identity remains outside this flow
 Completion returns a full session bound to the platform and shop (`seller:platform:*`,
 `seller:shop:<id>` abilities) and the same user ID. Registration approval opens
 management access; new shop business verification remains unapproved until admin
-review. New food shops enable cash on delivery; the global payment switch still
-controls availability. Existing shop cash choices remain unchanged.
+review. New shops (food or product) start with cash on delivery off: cash is
+opt-in per shop from payout settings, and the global payment switch still controls
+availability. Existing shop cash choices remain unchanged.
 
 `User::shops()` exposes owned shops; `User::shop()` remains the original lowest-ID
 shop outside a seller API context, and the selected platform shop inside it. A
@@ -412,9 +413,9 @@ existing `product_approve_by_admin` setting; no additional food approval gate wa
 introduced. The legacy web seller-registration-review toggle is labeled separately
 in admin so it does not imply an API vendor review requirement.
 
-New food shops copy the normalized account phone and enable cash on delivery.
-Existing shop cash preferences are preserved; the global Cash Payment setting still
-controls checkout. Private seller settings show registration and shop visibility
+New food shops copy the normalized account phone. Cash on delivery starts off and
+the vendor opts in (payout settings, `cash_on_delivery_status`); existing shop cash
+preferences are preserved and the global Cash Payment setting still controls checkout. Private seller settings show registration and shop visibility
 states with the next step. Shop verification writes invalidate the seller cache.
 
 Customer API signups (including guest account creation) require email ownership

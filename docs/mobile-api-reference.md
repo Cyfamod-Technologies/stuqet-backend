@@ -288,7 +288,9 @@ deployed backend and physical/emulated device before release.
 - Preview only offers Paystack when the gateway and its existing server secret are configured;
   wallet requires Wallet System; cash requires global Cash Payment and the shop's
   cash toggle. Wallet balance and provider availability are checked at payment.
-  New food shops enable cash by default. Existing shop choices are preserved.
+  New shops start with cash off; the vendor opts in (`cash_on_delivery_status`).
+  Existing shop choices are preserved. With Paystack unconfigured, a new kitchen has
+  no payment method until it turns cash on.
 - API customer registrations always require email proof, independently of the
   legacy web Email Verification switch. Unverified customers may browse; order
   creation returns **403**, `code=email_verification_required`. Signup includes
